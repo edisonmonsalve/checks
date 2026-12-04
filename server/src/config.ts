@@ -6,7 +6,7 @@ const env = z
     DB_HOST: z.string().default('localhost'),
     DB_PORT: z.coerce.number().default(3306),
     DB_USER: z.string(),
-    DB_PASSWORD: z.string(),
+    DB_PASSWORD: z.string().default(''), // MariaDB sin contraseña permitido
     DB_NAME: z.string().default('auditorias'),
     DB_TIMEZONE: z.string().default('-05:00'), // Colombia
     JWT_SECRET: z.string().min(16),

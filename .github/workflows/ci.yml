@@ -47,7 +47,8 @@ jobs:
       # Prueba de humo de punta a punta contra MariaDB real
       - name: Esquema + seed
         run: |
-          mariadb -h 127.0.0.1 -u root -proot auditorias_test < db/schema.sql
+          touch .env
+          node scripts/setup-db.mjs
           npm run seed
       - name: Levantar API
         run: npm start &
