@@ -23,9 +23,10 @@ checks/
 > **Sin `auditorias-*` en los nombres:** paquetes `server` / `client`, carpeta `server/`, repo `checks`.
 > (El nombre de dominio "auditorías", la BD `auditorias` y el título son independientes.)
 
-<img src="docs/prototipo-png/1 · Inicio.png" alt="Prototipo · Inicio" width="240" />
+<img src="docs/prototipo-png/9 · Admin (escritorio) listas de chequeo.png" alt="Prototipo · Admin listas de chequeo" width="240" />
+<img src="docs/prototipo-png/2 · Chequeo por piso.png" alt="Prototipo · Chequeo por piso" width="240" />
 
-*Icono del proyecto + vista previa del **prototipo de diseño**.*
+*Icono del proyecto + vista previa del **prototipo de diseño**: Admin listas + Chequeo por piso.*
 
 ---
 
