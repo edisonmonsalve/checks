@@ -1,5 +1,7 @@
 # checks
 
+<img src="client/public/icon.svg" alt="checks" width="72" height="72" />
+
 [![CI](https://github.com/edisonmonsalve/checks/actions/workflows/ci.yml/badge.svg)](https://github.com/edisonmonsalve/checks/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/Node-20%2B-339933.svg)](https://nodejs.org)
@@ -22,6 +24,10 @@ checks/
 
 > **Sin `auditorias-*` en los nombres:** paquetes `server` / `client`, carpeta `server/`, repo `checks`.
 > (El nombre de dominio "auditorías", la BD `auditorias` y el título son independientes.)
+
+<img src="docs/prototipo-png/1 · Inicio.png" alt="Prototipo · Inicio" width="240" />
+
+*Icono del proyecto + vista previa del **prototipo de diseño**.*
 
 ---
 
