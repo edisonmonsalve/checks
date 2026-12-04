@@ -48,7 +48,7 @@ Sistema nuevo e independiente. Se compone de un frontend web móvil primero (Rea
 
 ### 2.3 Entorno operativo
 
-Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últimas versiones). Servidor con Node.js 20 o superior y MariaDB 10.5 o superior. Cámara del dispositivo para las evidencias.
+Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últimas versiones). server con Node.js 20 o superior y MariaDB 10.5 o superior. Cámara del dispositivo para las evidencias.
 
 ### 2.4 Restricciones
 
@@ -235,7 +235,7 @@ Prototipo de 11 pantallas: 8 de celular (inicio de sesión, inicio, chequeo por 
 
 ### 8.3 Interfaz de software (API)
 
-API REST en JSON bajo `/api`, con autenticación por token. Módulos: auth, usuarios, sedes, listas, inspecciones, evidencias, no conformidades y ACPM, reportes. El detalle está en el archivo README del servidor y en el documento de diseño de la API.
+API REST en JSON bajo `/api`, con autenticación por token. Módulos: auth, usuarios, sedes, listas, inspecciones, evidencias, no conformidades y ACPM, reportes. El detalle está en el archivo README del server y en el documento de diseño de la API.
 
 ## 9. Matriz de trazabilidad (resumen)
 

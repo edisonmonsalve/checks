@@ -18,7 +18,7 @@ npm run dev                            # http://localhost:5173
 ```
 
 En desarrollo, `/api` hace proxy a `http://localhost:3000`. Para apuntar a otra API: `VITE_API_URL=https://api.midominio/api`.
-CORS en el servidor: `CORS_ORIGIN=http://localhost:5173`.
+CORS en el server: `CORS_ORIGIN=http://localhost:5173`.
 
 ## Build / PWA
 
@@ -52,4 +52,4 @@ npm run preview
 ## Nota
 
 Frontend **no construido antes** (el prototipo de 11 pantallas está en `docs/`). No implementa offline (RF-21, v1.1)
-ni compresión de imagen en dispositivo (RF-24, v1.1); la validación de JPG/PNG ≤5 MB ocurre en el servidor.
+ni compresión de imagen en dispositivo (RF-24, v1.1); la validación de JPG/PNG ≤5 MB ocurre en el server.

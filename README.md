@@ -2,7 +2,7 @@
 
 Monorepo: **`server/`** API REST + **`client/`** frontend web móvil primero (React + Vite + PWA). Ver [client/README.md](client/README.md).
 
-## Servidor de auditorías e inspecciones
+## server de auditorías e inspecciones
 
 API REST para listas de chequeo configurables, evidencias con foto, no conformidades y planes de acción (ACPM).
 Stack: Node 20+, Express 5, TypeScript, Zod, mysql2 y MariaDB.
