@@ -1,4 +1,4 @@
-# checks
+# CHECKS
 
 <img src="client/public/icon.svg" alt="checks" width="72" height="72" />
 
