@@ -1,87 +1,276 @@
-# Auditorías e inspecciones
+# checks
 
-Monorepo: **`server/`** API REST + **`client/`** frontend web móvil primero (React + Vite + PWA). Ver [client/README.md](client/README.md).
+[![CI](https://github.com/edisonmonsalve/checks/actions/workflows/ci.yml/badge.svg)](https://github.com/edisonmonsalve/checks/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/Node-20%2B-339933.svg)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6.svg)](https://www.typescriptlang.org)
 
-## server de auditorías e inspecciones
+**Propuesta de aplicación `checks`.** Módulo de **auditorías e inspecciones de cierre de sede**:
+listas de chequeo configurables con versión, respuestas **C / No cumple / N/A**, **evidencia fotográfica**,
+**no conformidades (NC)**, **planes de acción correctiva y preventiva (ACPM)**, administración de sedes/pisos/usuarios
+y **reportes**. Monorepo en español.
 
-API REST para listas de chequeo configurables, evidencias con foto, no conformidades y planes de acción (ACPM).
-Stack: Node 20+, Express 5, TypeScript, Zod, mysql2 y MariaDB.
+```
+checks/
+├── server/     API REST · Express 5 · TypeScript · Zod · mysql2 · MariaDB     (paquete "server")
+├── client/     Frontend web móvil-primero · React 19 · Vite · PWA             (paquete "client")
+├── docs/       Requisitos (ERS) + diseño UI/UX prototipo (HTML + PNG)
+├── .github/    CI
+├── LICENSE     MIT
+└── README.md
+```
 
-## Puesta en marcha
+> **Sin `auditorias-*` en los nombres:** paquetes `server` / `client`, carpeta `server/`, repo `checks`.
+> (El nombre de dominio "auditorías", la BD `auditorias` y el título son independientes.)
+
+---
+
+## Tabla de contenidos
+
+- [Requisitos](#requisitos)
+- [Inicio rápido](#inicio-rápido)
+- [Estructura del repo](#estructura-del-repo)
+- [Backend `server/`](#backend-server)
+- [Frontend `client/`](#frontend-client)
+- [Requisitos funcionales y reglas](#requisitos-funcionales-y-reglas) (ER §RF/RN)
+- [API](#api)
+- [Diseño UI/UX](#diseño-uiux)
+- [Base de datos y migraciones](#base-de-datos-y-migraciones)
+- [Pruebas](#pruebas)
+- [Calidad y CI](#calidad-y-ci)
+- [Configuración](#configuración)
+- [Seguridad](#seguridad)
+- [Respaldo](#respaldo)
+- [Despliegue](#despliegue)
+- [Buenas prácticas del repositorio](#buenas-prácticas-del-repositorio)
+- [Contribuir](#contribuir)
+- [Licencia](#licencia)
+
+---
+
+## Requisitos
+
+- **Node.js 20.12+** (`--env-file-if-exists`); recomendado 22/24.
+- **MariaDB 10.5+** (probado en 11/13; esquema `utf8mb4`).  *(MySQL 8 puede funcionar pero no es objetivo.)*
+- **Git**.
+- Opcional: **GitHub CLI** (`gh`), **MariaDB client** (no necesario: se usa `mysql2`).
+
+## Inicio rápido
 
 ```bash
-npm install
-cp .env.example .env            # edita las claves y el secreto JWT
+git clone https://github.com/edisonmonsalve/checks.git
+cd checks
+
+# 1) Base de datos
 mariadb -e "CREATE DATABASE auditorias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
             CREATE USER 'auditorias'@'localhost' IDENTIFIED BY 'cambia-esto';
             GRANT ALL ON auditorias.* TO 'auditorias'@'localhost';"
-mariadb auditorias < db/schema.sql
-npm run seed                    # administrador, Sede Centro y las 3 listas de ejemplo
-npm run dev                     # http://localhost:3000/api/health
+mariadb auditorias < server/db/schema.sql        # o: node server/scripts/setup-db.mjs
+
+# 2) Backend
+cd server
+npm ci
+cp .env.example .env                              # edita DB_*, JWT_SECRET, ADMIN_* (nunca commitees .env)
+npm run seed                                      # admin + Sede Centro + 3 listas
+npm run dev                                       # http://localhost:3000/api/health
+
+# 3) Frontend (otra terminal)
+cd ../client
+npm ci
+npm run dev                                       # http://localhost:5173 (proxy /api → :3000)
 ```
 
-Prueba del flujo completo (con la API encendida):
+Credenciales seed por defecto (`.env` `ADMIN_EMAIL`/`ADMIN_PASSWORD`): `admin@discol.com` / tu `ADMIN_PASSWORD`.
+**Cierra sesión / abre con el operador de prueba** creado por `scripts/smoke.mjs` si lo corres.
 
-```bash
-BASE=http://localhost:3000 ADMIN=admin@discol.com PASS=<tu clave> node scripts/smoke.mjs
-```
-
-Otros comandos: `npm run typecheck`, `npm test`, `npm run build` y `npm start`.
-
-## Estructura
+## Estructura del repo
 
 ```
-db/schema.sql                  Esquema completo (users, sedes, listas versionadas, inspecciones, NC, ACPM, evidencias, log)
-src/config.ts                  Variables de entorno validadas con Zod
-src/db.ts                      Pool, helpers q/run, transacciones y registro de auditoría
-src/http.ts                    JWT, roles, alcance por sede y manejo de errores
-src/modules/                   auth · usuarios · sedes · listas · inspecciones · evidencias · noconformidades · reportes
-src/seed.ts                    Datos iniciales
-scripts/smoke.mjs              Prueba de humo del flujo de punta a punta
+server/
+  db/schema.sql                 esquema completo (MariaDB)
+  db/migrations/*.sql           migraciones incrementales
+  db/backup.sh                  respaldo dump + fotos (cron, rotación 14 días)
+  db/schema.sql / seed
+  scripts/setup-db.mjs          aplica schema sin cliente mariadb (CI)
+  scripts/smoke.mjs             prueba de humo e2e
+  src/config.ts                 env validado con Zod
+  src/db.ts                     pool, q/run, transacciones tx, registro de auditoría
+  src/http.ts                   JWT, roles, ámbito por sede, errores
+  src/modules/                  auth · usuarios · sedes · listas · inspecciones · evidencias · noconformidades · reportes
+  src/seed.ts                   datos iniciales
+client/
+  src/pages/…                   11 pantallas
+  src/components/Layout.tsx
+  src/auth.tsx  src/api.ts  src/styles.css  vite.config.ts (PWA)
+docs/
+  ERS · Módulo de auditorías…md Especificación de requisitos (IEEE 29148/830)
+  Diseño UI UX….html            prototipo 11 pantallas
+  prototipo-png/                capturas del prototipo (11 PNG)
+  …-png.zip                     paquete original
 ```
 
-## Endpoints (prefijo `/api`)
+## Backend `server/`
+
+- API REST JSON bajo `/api`, auth `Authorization: Bearer <jwt>`, JWT 12 h.
+- TypeScript `strict`, Zod en **toda entrada**, parámetros SQL (sin inyección), transacciones en `finalizar`/`anular`/`verificar`/`crearVersion`.
+- **CORS** (`CORS_ORIGIN`). **Rate limiting** login (5/15min → 429). Sesión revalidada contra BD por petición.
+- Scripts: `npm run dev|build|start|seed|typecheck|test`. `npm start` sirve `dist/` con `.env` si existe.
+- Detalle API, reglas y endpoints abajo + `server/scripts/smoke.mjs`. 
+
+## Frontend `client/`
+
+- React 19 + Vite + TS, **PWA instalable** (`vite-plugin-pwa`, manifest, service worker, app-shell).
+- **Idioma español**, **móvil primero**, admin escritorio. **Identidad DISCOL**: azul `#1565A0`, gris `#F4F4F4`, azul oscuro `#080E1E`; títulos **Archivo**, texto **Inter**.
+- **11 pantallas** (ver tabla en [Diseño UI/UX](#diseño-uiux)). Roles `operador/supervisor/admin`. **Cierre de sesión**.
+- **Accesibilidad (WCAG 2.1 AA)**: objetivos táctiles ≥44 px, ≤2 toques por ítem, **nunca solo color**, contraste, foco, `aria-*`, `lang="es"`.
+- `npm run dev|build|preview|typecheck`. `VITE_API_URL`. Ver [`client/README.md`](client/README.md).
+- **No incluye** offline (RF-21 v1.1) ni compresión de imagen en dispositivo (RF-24 v1.1).
+
+## Requisitos funcionales y reglas
+
+Fuente de verdad: [`docs/ERS · Módulo de auditorías e inspecciones (Chequeo de cierre de sede).md`](docs/ERS%20·%20Módulo%20de%20auditorías%20e%20inspecciones%20(Chequeo%20de%20cierre%20de%20sede).md).
+Resumen verificable (RF/RN + RNF):
+
+**Núcleo**
+- **RF-01** login + 12 h, mensaje genérico · **RF-02/RN-11** roles + ámbito por sede · **RF-03** logout.
+- **RF-04/05** sedes + pisos · **RF-06** usuarios (rol, cargo, sedes, activo, reset contraseña, email).
+- **RF-07–10/RN-09** listas + ítems (área/piso, crítico, foto requerida) + **versionado**; seed 3 listas.
+- **RF-12–20** iniciar/retomar · C/NC/NA · avance + piso · **guardado por ítem** · finalizar todo respondido · **RN-03** NC=observación+foto · `foto_requerida` salvo N/A · **RN-02/RF-17** `C÷(C+NC)`, N/A no cuenta, 100 % si vacío · inmutable **RN-04/RF-18** · anular (motivo) **RN-10** · historial/filtros · `inicio/fin`.
+- **RN-01** un chequeo por sede+lista+fecha+responsable.
+- **RF-22/23** fotos cámara/galería · JPG/PNG ≤5 MB por **contenido** · **RF-25** sesión + permiso sobre sede · **RF-26** borrar en borrador · SHA-256.
+- **RF-27–31/RN-05/07** NC por «No cumple» + crítica + estados `abierta→en_ejecución→cerrada` + filtros/resumen + vencidas.
+- **RF-32–37/RN-06/08** ACPM correctiva/preventiva + causa raíz + responsable + fecha límite · **solo responsable** ejecuta + **evidencia** · verificar eficacia · **verificador ≠ responsable y ≠ ejecutada_por** (`CHECK`) · cierre NC · `vencida`.
+- **RF-38–40** cumplimiento por sede/piso/responsable/lista + periodo (30 d) + `promedio_pct` · NC abiertas/vencidas/`dias_promedio_cierre` · reincidencias ≥3. **RN-12** umbral 90 %.
+- **RF-43/RNF-11** `auditoria_log` crear/finalizar/anular/verificar/actualizar/subir/eliminar. **Nada se borra en silencio.**
+- **RNF-03** bcrypt + 12 h + validación + mínimo privilegio + rate limit + revocación · **RNF-09** TS strict + tests + CI · **RNF-10** transacciones + `UNIQUE`/`CHECK`/FK · **RNF-13** español + zona horaria Colombia · **RNF-12** env + `.env.example` · **RNF-07** PWA.
+
+**Fuera de v1.0 / pendiente** (ERS §1.2/§10): offline (RF-21), compresión imagen (RF-24), exportar PDF/Excel (RF-41), notificaciones (RF-42), replicar ítem (RF-11, v1.1), RF-03 token revocación server-side, RNF-04 retención jurídica/Ley 1581, validación con DISCOL (§11), **PWA a11y no probada con lector de pantalla**, restauración de respaldo no probada.
+
+## API
+
+Prefijo `/api`. Todas salvo `POST /auth/login` y `GET /api/health` requieren Bearer. `GET /api/health` → `{ "ok": true }`.
 
 | Módulo | Rutas |
 |---|---|
 | Auth | `POST /auth/login` · `GET /auth/me` |
-| Usuarios (admin) | `GET/POST /usuarios` · `PATCH /usuarios/:id` |
-| Sedes | `GET /sedes` · `POST/PATCH /sedes` (admin) · `GET/POST /sedes/:id/pisos` |
-| Listas | `GET /listas` · `GET /listas/:id/vigente` · `POST /listas` · `POST /listas/:id/versiones` (admin) |
+| Usuarios | `GET/POST /usuarios` (admin; `GET` +supervisor) · `PATCH /usuarios/:id` (admin) |
+| Sedes | `GET /sedes` · `POST/PATCH /sedes` (admin) · `GET/POST /sedes/:id/pisos` · `PATCH/DELETE /sedes/:id/pisos/:pid` |
+| Listas | `GET /listas` · `GET /listas/:id/vigente` · `POST /listas` · `PATCH /listas/:id` · `POST /listas/:id/versiones` (admin) |
 | Inspecciones | `POST /inspecciones` · `GET /inspecciones` · `GET /inspecciones/:id` · `PUT /inspecciones/:id/respuestas/:itemId` · `POST /inspecciones/:id/finalizar` · `POST /inspecciones/:id/anular` |
-| Evidencias | `POST /respuestas/:id/evidencias` (campo `archivo`) · `GET/DELETE /evidencias/:id` |
-| NC y ACPM | `GET /no-conformidades` · `GET /no-conformidades/resumen` · `GET /no-conformidades/:id` · `POST /no-conformidades/:id/acpm` · `PATCH /acpm/:id` · `POST /acpm/:id/evidencias` · `POST /acpm/:id/verificar` |
-| Reportes (supervisor, admin) | `GET /reportes/cumplimiento?agrupar=sede\|piso\|responsable\|lista` · `/reportes/no-conformidades` · `/reportes/reincidencias` |
+| Evidencias | `POST /respuestas/:id/evidencias` (`archivo`) · `GET/DELETE /evidencias/:id` · `POST /acpm/:id/evidencias` |
+| NC | `GET /no-conformidades` · `GET /no-conformidades/resumen` · `GET /no-conformidades/:id` |
+| ACPM | `POST /no-conformidades/:id/acpm` · `PATCH /acpm/:id` · `POST /acpm/:id/verificar` |
+| Reportes (supervisor/admin) | `GET /reportes/cumplimiento?agrupar=sede\|piso\|responsable\|lista` · `/reportes/no-conformidades` · `/reportes/reincidencias` |
 
-Todas las rutas, salvo `login` y `health`, piden `Authorization: Bearer <token>`.
+## Diseño UI/UX
 
-## Reglas que ya cumple
+- **Requisitos:** ERS `docs/`.
+- **Prototipo 11 pantallas:** `docs/Diseño UI UX · Auditorías y cierre de sede (móvil).html`.
+- **Capturas:** `docs/prototipo-png/` (también `…-png.zip`).
 
-- Una inspección por sede, lista, fecha y responsable; volver a iniciarla devuelve el borrador existente.
-- Finalizar exige todos los ítems respondidos; cada «No cumple» exige observación y al menos una foto.
-- Una inspección finalizada no se edita; solo se anula (supervisor o admin) con motivo.
-- Cada «No cumple» crea una no conformidad; la NC se cierra cuando todas sus acciones están verificadas.
-- Quien ejecuta una acción no puede verificarla (se valida en el servicio y con un `CHECK` en la base).
-- Las fotos se validan por su contenido (JPG o PNG, máximo 5 MB), se guardan en disco y solo se sirven con permisos.
-- Las listas son versionadas: cada inspección conserva la versión con la que se hizo.
+| # | Pantalla | Ruta `client` |
+|---|---|---|
+| 1 | Inicio | `/` |
+| 2 | Chequeo por piso | `/inspecciones/:id` |
+| 3 | No cumple y evidencia | `/inspecciones/:id/no-cumple/:itemId` |
+| 4 | Plan de acción ACPM | `/no-conformidades/:id` |
+| 5 | Inicio de sesión | `/login` |
+| 6 | No conformidades | `/no-conformidades` |
+| 7 | Reportes | `/reportes` |
+| 8 | Detalle de inspección | `/inspecciones/:id/detalle` |
+| 9 | Admin · listas | `/admin/listas` |
+| 10 | Admin · sedes y pisos | `/admin/sedes` |
+| 11 | Admin · usuarios y roles | `/admin/usuarios` |
 
-## Reglas que ya cumple (continuación)
+**Prototipo (PNG):**
 
-- La sesión se revalida contra la base en cada petición: un usuario desactivado o con rol cambiado pierde el acceso de inmediato (no espera los 12 h del JWT).
-- Límite de intentos de ingreso (5 fallos por correo+IP en 15 min → 429).
-- Quien marca una acción como ejecutada es solo el responsable, y se exige evidencia antes de «ejecutada»; quien verifica es distinto del responsable y de quien ejecutó (`ejecutada_por`, servicio + `CHECK chk_verificador`).
-- Al anular un chequeo se cierran todas sus NC no cerradas y se congelan sus acciones; no se pueden crear acciones ni cambiar estado en una NC cerrada.
-- Registro de auditoría (`auditoria_log`) también de: crear inspección, crear NC, publicar versión, cambiar estado de acción, editar lista, subir evidencia y eliminar evidencia. Nada se borra en silencio.
-- La evidencia se descarga con sesión **y permiso sobre la sede**; operador ve la suya, su acción o una acción propia sobre la NC de origen.
-- Fechas/horas en zona horaria de la sede, por defecto Colombia (`DB_TIMEZONE=-05:00`, `TZ`).
-- Pisos editables/reordenables/borrables; listas desactivables; usuario editable (incl. email) sin auto-desactivarse ni quitarse el rol de admin.
-- `npm run typecheck`, `npm run build`, `npm test`, prueba de humo en CI (`.github/workflows/ci.yml`) contra MariaDB real.
-- Respaldo diario `db/backup.sh` (dump + fotos, rotación 14 días).
+![5 · Inicio de sesión](docs/prototipo-png/5%20·%20Inicio%20de%20sesión.png)
+![1 · Inicio](docs/prototipo-png/1%20·%20Inicio.png)
+![2 · Chequeo por piso](docs/prototipo-png/2%20·%20Chequeo%20por%20piso.png)
+![3 · No cumple y evidencia](docs/prototipo-png/3%20·%20No%20cumple%20y%20evidencia.png)
+![4 · Plan de acción ACPM](docs/prototipo-png/4%20·%20Plan%20de%20acción%20ACPM.png)
+![6 · No conformidades](docs/prototipo-png/6%20·%20No%20conformidades%20(supervisor).png)
+![7 · Reportes](docs/prototipo-png/7%20·%20Reportes%20(supervisor).png)
+![8 · Detalle de inspección](docs/prototipo-png/8%20·%20Detalle%20de%20inspección.png)
+![9 · Admin listas](docs/prototipo-png/9%20·%20Admin%20(escritorio)%20listas%20de%20chequeo.png)
+![10 · Admin sedes](docs/prototipo-png/10%20·%20Admin%20(escritorio)%20sedes%20y%20pisos.png)
+![11 · Admin usuarios](docs/prototipo-png/11%20·%20Admin%20(escritorio)%20usuarios%20y%20roles.png)
 
-## Antes de producción
+*Las capturas son del **prototipo de diseño**, no del `client/` construido. No se añadieron capturas del producto en este repo.*
 
-- Pon un `JWT_SECRET` largo y aleatorio y HTTPS obligatorio (el límite de intentos es in-memory por instancia; con varias instancias usa un store compartido o proxy).
-- Para varias instancias o para respaldos, mueve `UPLOAD_DIR` a almacenamiento en la nube y ejecuta `db/backup.sh` en cron; prueba la restauración.
-- Privacidad de fotos (pueden mostrar personas): define retención y aviso al personal; revisa la Ley 1581 de 2012 con el área jurídica (RNF-04).
-- Para bases ya creadas, aplica `db/migrations/20261204_revisiones.sql`.
-- Si lo integras a `fullstack-template`, reutiliza su conexión y su tabla de usuarios: cambia `src/db.ts` y las consultas a `users`.
+## Base de datos y migraciones
+
+- `server/db/schema.sql` completo. Crear BD `utf8mb4`. `npm run seed`.
+- `server/db/migrations/20261204_revisiones.sql` para bases ya creadas (añade `ejecutada_por`, `vigente_key`, amplía `chk_verificador`).
+- `server/scripts/setup-db.mjs` aplica schema con mysql2 (`multipleStatements`), sin cliente `mariadb` (CI). 
+- **TS estricto** + módulos por dominio + `vitest` + CI. **CORS** + `.gitignore` (no `.env`, no `node_modules`, no `dist`, no `uploads`, no `*.tsbuildinfo`).
+
+## Calidad y CI
+
+```bash
+cd server && npm run typecheck && npm run build && npm test
+cd client && npm run typecheck && npm run build
+# e2e contra MariaDB real (API encendida):
+BASE=http://localhost:3000 ADMIN=admin@discol.com PASS=<clave> node server/scripts/smoke.mjs
+```
+
+`.github/workflows/ci.yml`: job `verificar` (MariaDB service + `npm ci` + typecheck + build + test + `setup-db.mjs` + `seed` + `npm start` + **smoke**) y job `frontend`. 
+
+## Configuración
+
+### `server/.env` (`.env.example`)
+
+| Var | Req | Default | Notas |
+|---|---|---|---|
+| `PORT` | – | `3000` | |
+| `DB_HOST`/`DB_PORT` | – | `localhost`/`3306` | |
+| `DB_USER` | ✔ | – | |
+| `DB_PASSWORD` | – | `''` | vacío = sin contraseña |
+| `DB_NAME` | – | `auditorias` | |
+| `DB_TIMEZONE` | – | `-05:00` | Colombia; `CURDATE/NOW` |
+| `TZ` | – | – | `America/Bogota` |
+| `JWT_SECRET` | ✔ | – | ≥16, **largo y aleatorio** en prod |
+| `UPLOAD_DIR` | – | `./uploads` | fotos; en prod nube |
+| `CORS_ORIGIN` | – | `*` | ej. `https://app.ejemplo` |
+| `ADMIN_EMAIL`/`ADMIN_PASSWORD` | seed | – | solo `npm run seed` |
+
+### `client/.env`
+
+`VITE_API_URL` (default `/api` + proxy Vite).
+
+## Seguridad
+
+- Contraseñas **bcrypt**; JWT 12 h; **sesión revalidada** (`activo`/rol) por petición; **rate limit** login; entrada Zod; mínimo privilegio por rol/sede; evidencia por contenido + permisos; archivos UUID no expuestos; `auditoria_log`.
+- **`.env`/secretos nunca se commitean**; `.gitignore`. No hay lista de revocación JWT server-side (un token copiado vive hasta expirar salvo `activo=0`).
+- **Antes de producción:** `JWT_SECRET` aleatorio largo; **HTTPS obligatorio**; `CORS_ORIGIN`; `DB_*` seguros; `UPLOAD_DIR` nube + `uploads` privado; backups; revisión de **fotos con personas / Ley 1581** con jurídica; (`helmet`, store compartido para rate limit con varias instancias).
+- Aplica `db/migrations/…` en bases existentes. `docs/ERS §11` preguntas abiertas.
+
+## Respaldo
+
+`server/db/backup.sh DEST` (`mariadb-dump` + `uploads` tar.gz + rotación 14 d). Ej. cron `0 3 * * * …`. **Prueba restauración** antes de prod (RNF-08).
+
+## Despliegue
+
+- `cd server && npm ci && npm run build && npm start` (+`mariadb schema` + `.env`). `cd client && npm ci && npm run build` servir `client/dist` estático; API `VITE_API_URL`.
+- **PWA** requiere HTTPS. **Puerto 3000** API. Node 20+. **Contenedores** reproducibles (RNF-12). Reverso-proxy TLS. `.env` no en imagen.
+
+## Buenas prácticas del repositorio
+
+- **Git:** `main` protegida, PR, CI verde, commits **convencionales** (`feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `perf`, `style`), `.gitattributes` **LF**, sin `node_modules/dist/.env/uploads`, sin secretos, `LICENSE` MIT, rama por fase/feature, `git pull --rebase`, squash-merge, **migraciones** versionadas, **`.env.example`** actualizado.
+- **Código:** TypeScript strict, ESM, kebab/módulos por dominio, sin `any` innecesario, Zod, errores `HttpError`, transacciones, no `console.log` sensible, comentarios en español del dominio, `README` por paquete.
+- **Tests:** unitarios + **smoke e2e** + CI; no test que se compara consigo mismo; `typecheck`+`build`. 
+- **UX/i18n/a11y:** español, DISCOL, WCAG 2.1 AA, no solo color, táctil ≥44 px, mensajes que dicen qué falta.
+- **No cortar caminos:** no saltarse verificaciones, no `|| true`, no `// @ts-ignore`, no tests que pasan por omisión.
+
+## Contribuir
+
+1. `git checkout -b feat/mi-cambio` → `npm ci` → cambios + **migración** si tocas BD.
+2. `npm run typecheck && npm run build && npm test` en `server` y `client`.
+3. `node server/scripts/smoke.mjs` contra MariaDB local. 
+4. PR; CI verde. `git pull --rebase`. No commitear secretos.
+
+**Cambios de requisitos:** registrar en ERS §13 con fecha/motivo/efecto; actualizar trazabilidad §9.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Edison Monsalve. Requisitos/diseño `docs/` propios del proyecto.

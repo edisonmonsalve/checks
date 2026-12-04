@@ -2,12 +2,12 @@
 
 React 19 + Vite + TypeScript, **PWA instalable**, interfaz en **español**, móvil primero, identidad DISCOL
 (azul `#1565A0`, gris `#F4F4F4`, azul oscuro `#080E1E`; títulos **Archivo**, texto **Inter**).
-Habla con la API REST de `../server` bajo `/api`.
+Habla con la API REST de `../server` bajo `/api`. Ver README raíz `../README.md`.
 
 ## Puesta en marcha
 
 ```bash
-# 1) levantar la API (otra terminal, ver ../server/README.md)
+# 1) levantar la API (otra terminal, ver ../README.md y ../server)
 cd ../server && npm run dev            # http://localhost:3000/api
 
 # 2) frontend
@@ -51,5 +51,5 @@ npm run preview
 
 ## Nota
 
-Frontend **no construido antes** (el prototipo de 11 pantallas está en `docs/`). No implementa offline (RF-21, v1.1)
+Prototipo de 11 pantallas en `docs/`, capturas en `docs/prototipo-png/`. No implementa offline (RF-21, v1.1)
 ni compresión de imagen en dispositivo (RF-24, v1.1); la validación de JPG/PNG ≤5 MB ocurre en el server.
