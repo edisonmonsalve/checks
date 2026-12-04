@@ -1,6 +1,4 @@
-# CHECKS
-
-<img src="client/public/icon.svg" alt="checks" width="72" height="72" />
+# <img src="client/public/icon.svg" alt="" width="36" height="36" align="center" /> CHECKS
 
 [![CI](https://github.com/edisonmonsalve/checks/actions/workflows/ci.yml/badge.svg)](https://github.com/edisonmonsalve/checks/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
