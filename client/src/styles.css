@@ -948,3 +948,8 @@ h5,
     grid-template-columns: repeat(2, 1fr);
   }
 }
+@media (min-width: 900px) {
+  .grid.cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

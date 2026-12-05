@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Card, Input, Space, Tag, Typography } from 'antd';
 import { get, post, patch, del, ApiError } from '../api';
 import type { Sede, Piso } from '../types';
+
+const { Title, Text } = Typography;
 
 export function AdminSedes() {
   const [sedes, setSedes] = useState<Sede[]>([]);
@@ -90,75 +93,104 @@ export function AdminSedes() {
 
   return (
     <div>
-      <h1>Admin: sedes y pisos</h1>
-      {error && (
-        <div className="error" role="alert">
-          {error}
+      <div className="page-header">
+        <div>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            Admin: sedes y pisos
+          </Title>
+          <Text type="secondary">Configura sedes y áreas/pisos usados en los chequeos.</Text>
         </div>
-      )}
+      </div>
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       <div className="grid cols-2">
-        <section className="card">
-          <h2>Sedes</h2>
-          <ul className="lista">
+        <Card title="Sedes">
+          <div className="lista-cards">
             {sedes.map((s) => (
-              <li key={s.id} className="card">
-                <input defaultValue={s.nombre} onBlur={(e) => e.target.value !== s.nombre && guardarSede(s, { nombre: e.target.value })} />
-                <input
+              <Card key={s.id} size="small">
+                <Text strong>Nombre</Text>
+                <Input
+                  defaultValue={s.nombre}
+                  onBlur={(e) => e.target.value !== s.nombre && guardarSede(s, { nombre: e.target.value })}
+                  style={{ marginTop: 6, marginBottom: 10 }}
+                />
+                <Text strong>Dirección</Text>
+                <Input
                   defaultValue={s.direccion ?? ''}
                   placeholder="Dirección"
                   onBlur={(e) => guardarSede(s, { direccion: e.target.value || null })}
+                  style={{ marginTop: 6 }}
                 />
-                <div className="acciones">
-                  {!s.activa && <span className="badge na">Inactiva</span>}
-                  <button className="btn outline sm" onClick={() => abrir(s)}>
-                    Pisos
-                  </button>
-                  <button className="btn outline sm" onClick={() => toggleActiva(s)}>
-                    {s.activa ? 'Desactivar' : 'Activar'}
-                  </button>
-                </div>
-              </li>
+                <Space wrap style={{ marginTop: 12 }}>
+                  {!s.activa && <Tag>Inactiva</Tag>}
+                  <Button onClick={() => abrir(s)}>Pisos</Button>
+                  <Button onClick={() => toggleActiva(s)}>{s.activa ? 'Desactivar' : 'Activar'}</Button>
+                </Space>
+              </Card>
             ))}
-          </ul>
-          <label>Nueva sede</label>
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          <label>Dirección</label>
-          <input value={direccion} onChange={(e) => setDireccion(e.target.value)} />
-          <div className="acciones">
-            <button className="btn" onClick={crearSede}>
-              Crear sede
-            </button>
           </div>
-        </section>
+          <div style={{ marginTop: 16 }}>
+            <Text strong>Nueva sede</Text>
+            <Input
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              style={{ marginTop: 6, marginBottom: 10 }}
+              placeholder="Nombre de la sede"
+            />
+            <Text strong>Dirección</Text>
+            <Input
+              value={direccion}
+              onChange={(e) => setDireccion(e.target.value)}
+              style={{ marginTop: 6 }}
+              placeholder="Dirección (opcional)"
+            />
+            <Button type="primary" style={{ marginTop: 12 }} onClick={crearSede}>
+              Crear sede
+            </Button>
+          </div>
+        </Card>
 
-        <section className="card">
-          <h2>{sel ? `Pisos: ${sel.nombre}` : 'Selecciona una sede'}</h2>
-          {sel && (
+        <Card title={sel ? `Pisos: ${sel.nombre}` : 'Pisos'}>
+          {!sel ? (
+            <Text type="secondary">Selecciona una sede para administrar sus pisos.</Text>
+          ) : (
             <>
-              <ul className="lista">
+              <div className="lista-cards">
                 {pisos.map((p) => (
-                  <li key={p.id} className="card">
-                    <input
+                  <Card key={p.id} size="small">
+                    <Text strong>Nombre</Text>
+                    <Input
                       defaultValue={p.nombre}
                       onBlur={(e) => e.target.value !== p.nombre && editarPiso(p, { nombre: e.target.value })}
+                      style={{ marginTop: 6, marginBottom: 10 }}
                     />
-                    <input type="number" defaultValue={p.orden} onBlur={(e) => editarPiso(p, { orden: Number(e.target.value) })} />
-                    <button className="btn danger sm" onClick={() => borrarPiso(p)}>
+                    <Text strong>Orden</Text>
+                    <Input
+                      type="number"
+                      defaultValue={p.orden}
+                      onBlur={(e) => editarPiso(p, { orden: Number(e.target.value) })}
+                      style={{ marginTop: 6 }}
+                    />
+                    <Button danger style={{ marginTop: 12 }} onClick={() => borrarPiso(p)}>
                       Borrar
-                    </button>
-                  </li>
+                    </Button>
+                  </Card>
                 ))}
-              </ul>
-              <label>Nuevo piso / área</label>
-              <input value={pisoNombre} onChange={(e) => setPisoNombre(e.target.value)} />
-              <div className="acciones">
-                <button className="btn" onClick={crearPiso}>
+              </div>
+              <div style={{ marginTop: 16 }}>
+                <Text strong>Nuevo piso / área</Text>
+                <Input
+                  value={pisoNombre}
+                  onChange={(e) => setPisoNombre(e.target.value)}
+                  style={{ marginTop: 6 }}
+                  placeholder="Ej. Piso 1"
+                />
+                <Button type="primary" style={{ marginTop: 12 }} onClick={crearPiso}>
                   Agregar piso
-                </button>
+                </Button>
               </div>
             </>
           )}
-        </section>
+        </Card>
       </div>
     </div>
   );

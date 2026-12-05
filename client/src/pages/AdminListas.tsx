@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Card, Checkbox, Input, Space, Tag, Typography } from 'antd';
 import { get, post, patch, ApiError } from '../api';
 import type { Lista, ItemLista } from '../types';
+
+const { Title, Text } = Typography;
 
 export function AdminListas() {
   const [listas, setListas] = useState<Lista[]>([]);
@@ -28,7 +31,6 @@ export function AdminListas() {
       setError(e instanceof ApiError ? e.message : 'No se pudo abrir la lista');
     }
   }
-
   async function crearLista() {
     if (nombre.trim().length < 2) return;
     try {
@@ -39,7 +41,6 @@ export function AdminListas() {
       setError(e instanceof ApiError ? e.message : 'No se pudo crear');
     }
   }
-
   async function publicar() {
     if (!sel) return;
     setError('');
@@ -52,7 +53,6 @@ export function AdminListas() {
       setError(e instanceof ApiError ? e.message : 'No se pudo publicar');
     }
   }
-
   async function toggleActiva(l: Lista) {
     setError('');
     try {
@@ -65,88 +65,98 @@ export function AdminListas() {
 
   return (
     <div>
-      <h1>Admin: listas de chequeo</h1>
-      {error && (
-        <div className="error" role="alert">
-          {error}
+      <div className="page-header">
+        <div>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            Admin: listas de chequeo
+          </Title>
+          <Text type="secondary">Crea listas y publica nuevas versiones de ítems.</Text>
         </div>
-      )}
-      {msg && (
-        <div className="ok-msg" role="status">
-          {msg}
-        </div>
-      )}
+      </div>
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+      {msg && <Alert type="success" showIcon message={msg} style={{ marginBottom: 16 }} />}
 
       <div className="grid cols-2">
-        <section className="card">
-          <h2>Listas</h2>
-          <ul className="lista">
+        <Card title="Listas">
+          <div className="lista-cards">
             {listas.map((l) => (
-              <li key={l.id} className="card">
-                <strong>{l.nombre}</strong>{' '}
-                <span className="muted">
-                  v{l.version} · {l.items} ítems
-                </span>
-                <div className="acciones">
-                  <button className="btn outline sm" onClick={() => abrir(l)}>
-                    Editar
-                  </button>
-                  <button className="btn outline sm" onClick={() => toggleActiva(l)}>
-                    {l.activa ? 'Desactivar' : 'Activar'}
-                  </button>
-                </div>
-              </li>
+              <Card key={l.id} size="small">
+                <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                  <Text strong>{l.nombre}</Text>
+                  <Space wrap>
+                    <Tag color="blue">v{l.version}</Tag>
+                    <Tag>{l.items} ítems</Tag>
+                    {!l.activa && <Tag>Inactiva</Tag>}
+                  </Space>
+                  <Space wrap style={{ marginTop: 8 }}>
+                    <Button onClick={() => abrir(l)}>Editar</Button>
+                    <Button onClick={() => toggleActiva(l)}>{l.activa ? 'Desactivar' : 'Activar'}</Button>
+                  </Space>
+                </Space>
+              </Card>
             ))}
-          </ul>
-          <label htmlFor="nl">Nueva lista</label>
-          <input id="nl" value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          <div className="acciones">
-            <button className="btn" onClick={crearLista}>
-              Crear lista
-            </button>
           </div>
-        </section>
+          <div style={{ marginTop: 16 }}>
+            <Text strong>Nueva lista</Text>
+            <Input
+              id="nl"
+              value={nombre}
+              onChange={(e) => setNombre(e.target.value)}
+              style={{ marginTop: 6 }}
+              placeholder="Nombre de la lista"
+            />
+            <Button type="primary" style={{ marginTop: 12 }} onClick={crearLista}>
+              Crear lista
+            </Button>
+          </div>
+        </Card>
 
-        <section className="card">
-          <h2>{sel ? `Editar: ${sel.nombre}` : 'Selecciona una lista'}</h2>
-          {sel && (
+        <Card title={sel ? `Editar: ${sel.nombre}` : 'Editor de ítems'}>
+          {!sel ? (
+            <Text type="secondary">Selecciona una lista para editar sus ítems.</Text>
+          ) : (
             <>
-              {items.map((it, idx) => (
-                <div key={idx} className="card">
-                  <label>Área / piso</label>
-                  <input
-                    value={it.area}
-                    onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, area: e.target.value } : x)))}
-                  />
-                  <label>Texto</label>
-                  <input
-                    value={it.texto}
-                    onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, texto: e.target.value } : x)))}
-                  />
-                  <label className="chk">
-                    <input
-                      type="checkbox"
-                      checked={!!it.critico}
-                      onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, critico: e.target.checked ? 1 : 0 } : x)))}
-                    />{' '}
-                    Crítico
-                  </label>
-                  <label className="chk">
-                    <input
-                      type="checkbox"
-                      checked={!!it.foto_requerida}
-                      onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, foto_requerida: e.target.checked ? 1 : 0 } : x)))}
-                    />{' '}
-                    Foto requerida
-                  </label>
-                  <button className="btn danger sm" onClick={() => setItems(items.filter((_, j) => j !== idx))}>
-                    Quitar
-                  </button>
-                </div>
-              ))}
-              <div className="acciones">
-                <button
-                  className="btn outline"
+              <div className="lista-cards">
+                {items.map((it, idx) => (
+                  <Card key={idx} size="small">
+                    <Text strong>Área / piso</Text>
+                    <Input
+                      value={it.area}
+                      onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, area: e.target.value } : x)))}
+                      style={{ marginTop: 6, marginBottom: 10 }}
+                    />
+                    <Text strong>Texto</Text>
+                    <Input
+                      value={it.texto}
+                      onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, texto: e.target.value } : x)))}
+                      style={{ marginTop: 6, marginBottom: 10 }}
+                    />
+                    <Space direction="vertical">
+                      <Checkbox
+                        checked={!!it.critico}
+                        onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, critico: e.target.checked ? 1 : 0 } : x)))}
+                      >
+                        Crítico
+                      </Checkbox>
+                      <Checkbox
+                        checked={!!it.foto_requerida}
+                        onChange={(e) =>
+                          setItems(items.map((x, j) => (j === idx ? { ...x, foto_requerida: e.target.checked ? 1 : 0 } : x)))
+                        }
+                      >
+                        Foto requerida
+                      </Checkbox>
+                    </Space>
+                    <div style={{ marginTop: 10 }}>
+                      <Button danger onClick={() => setItems(items.filter((_, j) => j !== idx))}>
+                        Quitar
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+              <Space wrap style={{ marginTop: 16 }}>
+                <Button
                   onClick={() =>
                     setItems([
                       ...items,
@@ -155,14 +165,14 @@ export function AdminListas() {
                   }
                 >
                   Agregar ítem
-                </button>
-                <button className="btn" onClick={publicar}>
+                </Button>
+                <Button type="primary" onClick={publicar}>
                   Publicar versión nueva
-                </button>
-              </div>
+                </Button>
+              </Space>
             </>
           )}
-        </section>
+        </Card>
       </div>
     </div>
   );
