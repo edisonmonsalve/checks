@@ -870,3 +870,17 @@ h5,
     padding: 24px;
   }
 }
+.lista-cards {
+  display: grid;
+  gap: 12px;
+}
+.card-inspeccion-body {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.card-inspeccion-body > :last-child {
+  margin-left: auto;
+}
