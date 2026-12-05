@@ -1,4 +1,4 @@
-﻿// Aplica las migraciones SQL pendientes y registra su checksum en schema_migrations.
+// Aplica las migraciones SQL pendientes y registra su checksum en schema_migrations.
 // Uso:
 //   npm run migrate                # aplica pendientes (en BD vacía aplica schema.sql y marca baseline)
 //   npm run migrate -- --dry-run   # muestra qué haría
@@ -39,11 +39,11 @@ if (bdVacia) {
     await conn.end();
     process.exit(0);
   }
-  const schema = await readFile(schemaPath, 'utf8');
+  const schema = (await readFile(schemaPath, 'utf8')).replace(/^\uFEFF/, '');
   console.log(`→ Base "${dbName}" vacía: aplicando db/schema.sql…`);
   await conn.query(schema);
   for (const nombre of archivos) {
-    const sql = await readFile(join(dir, nombre), 'utf8');
+    const sql = (await readFile(join(dir, nombre), 'utf8')).replace(/^\uFEFF/, '');
     const sha256 = createHash('sha256').update(sql).digest('hex');
     await conn.query('INSERT IGNORE INTO schema_migrations (nombre, sha256) VALUES (?, ?)', [nombre, sha256]);
   }
@@ -67,7 +67,7 @@ let pendientes = 0;
 let fallos = 0;
 
 for (const nombre of archivos) {
-  const sql = await readFile(join(dir, nombre), 'utf8');
+  const sql = (await readFile(join(dir, nombre), 'utf8')).replace(/^\uFEFF/, '');
   const sha256 = createHash('sha256').update(sql).digest('hex');
   const previa = aplicadas.get(nombre);
 

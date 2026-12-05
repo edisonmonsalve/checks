@@ -13,7 +13,7 @@ const conn = await mysql.createConnection({
   timezone: process.env.DB_TIMEZONE ?? '-05:00',
 });
 
-const sql = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
+const sql = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8').replace(/^\uFEFF/, '');
 await conn.query(sql);
 await conn.end();
 console.log('Esquema aplicado en', process.env.DB_NAME ?? 'auditorias');

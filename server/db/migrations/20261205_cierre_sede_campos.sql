@@ -1,4 +1,4 @@
-﻿-- Campos reales del formulario Cierre de sede (gestion.datadiscol.com/cierre-de-sede)
+-- Campos reales del formulario Cierre de sede (gestion.datadiscol.com/cierre-de-sede)
 SET NAMES utf8mb4;
 
 ALTER TABLE respuestas

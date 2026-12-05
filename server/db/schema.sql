@@ -1,4 +1,4 @@
-﻿-- Esquema completo del servidor de auditorÃ­as (MariaDB 10.5+)
+-- Esquema completo del servidor de auditorÃ­as (MariaDB 10.5+)
 -- Crea la base antes:  CREATE DATABASE auditorias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET NAMES utf8mb4;
 
