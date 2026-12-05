@@ -1271,3 +1271,66 @@ body {
   letter-spacing: 0.04em;
   margin-bottom: 10px;
 }
+
+/* General polish all screens */
+.page-header .ant-typography {
+  margin-bottom: 0;
+}
+.page-header h2.ant-typography,
+.page-header .ant-typography-h2 {
+  font-size: 30px !important;
+  font-weight: 800;
+  color: #102033;
+}
+.ant-table-thead > tr > th {
+  font-weight: 700 !important;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.ant-table-tbody > tr:hover > td {
+  background: #f7faff !important;
+}
+.ant-empty-description {
+  color: #667085;
+}
+.ant-segmented {
+  background: #eef3f8;
+  padding: 4px;
+  border-radius: 12px;
+}
+.seg-btn {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.seg-btn.sel-C {
+  background: #ecf8f0;
+}
+.seg-btn.sel-NC {
+  background: #fdebec;
+}
+.seg-btn.sel-NA {
+  background: #f4f6f8;
+}
+.piso-btn {
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+.lista-cards .ant-card {
+  border-radius: 16px;
+}
+.topbar-right .usuario {
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 500;
+}
+.kpi-grid .resumen-card,
+.resumenes .resumen-card {
+  min-height: 110px;
+}
+@media (max-width: 768px) {
+  .page-header h2.ant-typography,
+  .page-header .ant-typography-h2 {
+    font-size: 24px !important;
+  }
+}
