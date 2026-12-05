@@ -128,6 +128,16 @@ export function NoCumpleEvidencia() {
           {item.critico ? ' · Crítico' : ''}
         </Text>
         <Paragraph style={{ marginTop: 8, marginBottom: 0, fontSize: 16 }}>{item.texto}</Paragraph>
+        {item.horario && (
+          <Text type="secondary" style={{ display: 'block', marginTop: 6 }}>
+            <Text strong>Horario:</Text> {item.horario}
+          </Text>
+        )}
+        {item.descripcion && (
+          <Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 0, whiteSpace: 'pre-wrap' }}>
+            {item.descripcion}
+          </Paragraph>
+        )}
       </Card>
 
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}

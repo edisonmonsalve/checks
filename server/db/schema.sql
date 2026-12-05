@@ -65,6 +65,8 @@ CREATE TABLE lista_items (
   version_id    INT UNSIGNED NOT NULL,
   area          VARCHAR(80) NOT NULL,           -- 'Piso 2', 'Cierre final'
   texto         VARCHAR(255) NOT NULL,
+  descripcion   TEXT NULL,                       -- instrucción / cómo se hace
+  horario       VARCHAR(80) NULL,                -- franja horaria de la actividad
   critico       TINYINT(1) NOT NULL DEFAULT 0,
   foto_requerida TINYINT(1) NOT NULL DEFAULT 0, -- las NC siempre exigen foto
   orden         SMALLINT NOT NULL DEFAULT 0,

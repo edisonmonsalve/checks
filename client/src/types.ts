@@ -23,6 +23,8 @@ export interface ItemLista {
   id: number;
   area: string;
   texto: string;
+  descripcion?: string | null;
+  horario?: string | null;
   critico: number;
   foto_requerida: number;
   orden: number;
@@ -34,6 +36,8 @@ export interface ItemInspeccion {
   item_id: number;
   area: string;
   texto: string;
+  descripcion?: string | null;
+  horario?: string | null;
   critico: number;
   foto_requerida: number;
   respuesta_id: number | null;

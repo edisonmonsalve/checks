@@ -160,7 +160,17 @@ export function Chequeo() {
               {it.resultado && <Tag color={colorResultado(it.resultado)}>{etiquetaResultado(it.resultado)}</Tag>}
             </Space>
 
-            <Paragraph style={{ marginBottom: 8, fontSize: 15 }}>{it.texto}</Paragraph>
+            <Paragraph style={{ marginBottom: 4, fontSize: 15 }}>{it.texto}</Paragraph>
+            {it.horario && (
+              <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
+                <Text strong>Horario:</Text> {it.horario}
+              </Text>
+            )}
+            {it.descripcion && (
+              <Paragraph type="secondary" style={{ marginBottom: 8, whiteSpace: 'pre-wrap' }}>
+                {it.descripcion}
+              </Paragraph>
+            )}
             {it.observacion && (
               <Paragraph type="secondary" style={{ marginBottom: 8 }}>
                 <Text strong>Obs:</Text> {it.observacion}

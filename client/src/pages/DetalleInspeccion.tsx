@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Input, Space, Spin, Tag, Typography } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
@@ -25,7 +25,7 @@ export function DetalleInspeccion() {
 
   async function anular() {
     if (motivo.trim().length < 5) {
-      setError('El motivo es obligatorio (mín. 5 caracteres)');
+      setError('El motivo es obligatorio (mÃ­n. 5 caracteres)');
       return;
     }
     try {
@@ -51,10 +51,10 @@ export function DetalleInspeccion() {
       <div className="page-header">
         <div>
           <Title level={2} style={{ marginBottom: 4 }}>
-            Detalle de inspección
+            Detalle de inspecciÃ³n
           </Title>
           <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            {insp.lista ?? ''} · {insp.sede ?? `Sede ${insp.sede_id}`}
+            {insp.lista ?? ''} Â· {insp.sede ?? `Sede ${insp.sede_id}`}
           </Paragraph>
         </div>
         <Space wrap>
@@ -74,7 +74,7 @@ export function DetalleInspeccion() {
             <Text strong>Responsable:</Text> {insp.responsable ?? ''}
           </Text>
           <Text type="secondary">
-            Inicio {insp.inicio_at} · Fin {insp.fin_at ?? '—'}
+            Inicio {insp.inicio_at} Â· Fin {insp.fin_at ?? 'â€”'}
           </Text>
           {insp.firma_nombre && (
             <Text>
@@ -91,12 +91,22 @@ export function DetalleInspeccion() {
           <Card key={it.item_id} size="small" className={`item ${it.resultado ?? ''}`}>
             <Text type="secondary">
               {it.area}
-              {it.critico ? ' · Crítico' : ''}
+              {it.critico ? ' Â· CrÃ­tico' : ''}
             </Text>
-            <Paragraph style={{ margin: '6px 0 8px' }}>{it.texto}</Paragraph>
+            <Paragraph style={{ margin: '6px 0 4px' }}>{it.texto}</Paragraph>
+            {it.horario && (
+              <Text type="secondary" style={{ display: 'block' }}>
+                <Text strong>Horario:</Text> {it.horario}
+              </Text>
+            )}
+            {it.descripcion && (
+              <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 8, whiteSpace: 'pre-wrap' }}>
+                {it.descripcion}
+              </Paragraph>
+            )}
             <Space wrap size={[6, 6]}>
               <Tag color={it.resultado === 'C' ? 'success' : it.resultado === 'NC' ? 'error' : 'default'}>
-                {it.resultado === 'C' ? '✔ Cumple' : it.resultado === 'NC' ? '✘ No cumple' : '— N/A'}
+                {it.resultado === 'C' ? 'âœ” Cumple' : it.resultado === 'NC' ? 'âœ˜ No cumple' : 'â€” N/A'}
               </Tag>
               {it.evidencias.length > 0 && <Tag color="blue">{it.evidencias.length} evidencia(s)</Tag>}
             </Space>
@@ -109,17 +119,17 @@ export function DetalleInspeccion() {
               <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 0 }}>
                 {it.accion_tomada && (
                   <>
-                    <Text strong>Acción:</Text> {etiquetaAccion(it.accion_tomada)} ·{' '}
+                    <Text strong>AcciÃ³n:</Text> {etiquetaAccion(it.accion_tomada)} Â·{' '}
                   </>
                 )}
                 {it.area_oficina && (
                   <>
-                    <Text strong>Área/oficina:</Text> {it.area_oficina} ·{' '}
+                    <Text strong>Ãrea/oficina:</Text> {it.area_oficina} Â·{' '}
                   </>
                 )}
                 {it.responsable_area && (
                   <>
-                    <Text strong>Responsable área:</Text> {it.responsable_area}
+                    <Text strong>Responsable Ã¡rea:</Text> {it.responsable_area}
                   </>
                 )}
               </Paragraph>
@@ -163,8 +173,11 @@ export function DetalleInspeccion() {
 
 function etiquetaAccion(a: string) {
   return (
-    ({ apague: 'Apagué', desconecte: 'Desconecté', cerre: 'Cerré', reporte: 'Reporté', no_aplica: 'No aplica' } as Record<string, string>)[
-      a
-    ] ?? a
+    (
+      { apague: 'ApaguÃ©', desconecte: 'DesconectÃ©', cerre: 'CerrÃ©', reporte: 'ReportÃ©', no_aplica: 'No aplica' } as Record<
+        string,
+        string
+      >
+    )[a] ?? a
   );
 }
