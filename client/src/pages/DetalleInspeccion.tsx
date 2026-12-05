@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { Alert, Button, Card, Input, Space, Spin, Tag, Typography } from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
 import { get, post, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { EvidenciaImg } from '../components/EvidenciaImg';
 import type { Inspeccion } from '../types';
+
+const { Title, Text, Paragraph } = Typography;
 
 export function DetalleInspeccion() {
   const { id } = useParams();
@@ -28,56 +32,73 @@ export function DetalleInspeccion() {
       await post(`/inspecciones/${id}/anular`, { motivo });
       nav('/');
     } catch (e) {
-      // RF-18
       setError(e instanceof ApiError ? e.message : 'No se pudo anular');
     }
   }
 
-  if (!insp) return <div className="cargando">Cargando…</div>;
+  if (!insp && !error)
+    return (
+      <div style={{ padding: 48, textAlign: 'center' }}>
+        <Spin size="large" />
+      </div>
+    );
+  if (!insp) return <Alert type="error" showIcon message={error || 'No se pudo cargar'} />;
+
   const items = insp.items ?? [];
 
   return (
     <div>
-      <h1>Detalle de inspección</h1>
-      <div className="card">
+      <div className="page-header">
         <div>
-          <strong>{insp.lista ?? ''}</strong> · sede {insp.sede ?? insp.sede_id}
+          <Title level={2} style={{ marginBottom: 4 }}>
+            Detalle de inspección
+          </Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            {insp.lista ?? ''} · {insp.sede ?? `Sede ${insp.sede_id}`}
+          </Paragraph>
         </div>
-        <div className="muted">
-          {insp.fecha} · {insp.responsable ?? ''}
-        </div>
-        <div className="muted">
-          Inicio {insp.inicio_at} · Fin {insp.fin_at ?? '—'}
-        </div>{' '}
-        {/* RF-20 */}
-        <div className="acciones">
-          <span className={`badge ${insp.estado === 'finalizada' ? 'ok' : insp.estado === 'anulada' ? 'nc' : 'info'}`}>{insp.estado}</span>
-          {insp.cumplimiento_pct != null && <span className="badge info">{insp.cumplimiento_pct} %</span>}
-        </div>
-        {insp.anulada_motivo && <div className="muted">Anulada: {insp.anulada_motivo}</div>}
+        <Space wrap>
+          <Tag color={insp.estado === 'finalizada' ? 'success' : insp.estado === 'anulada' ? 'error' : 'processing'}>{insp.estado}</Tag>
+          {insp.cumplimiento_pct != null && <Tag color="blue">{insp.cumplimiento_pct} %</Tag>}
+        </Space>
       </div>
 
-      {error && (
-        <div className="error" role="alert">
-          {error}
-        </div>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
 
-      <ul className="lista">
+      <Card style={{ marginBottom: 16 }}>
+        <Space direction="vertical" size={4}>
+          <Text>
+            <Text strong>Fecha:</Text> {insp.fecha}
+          </Text>
+          <Text>
+            <Text strong>Responsable:</Text> {insp.responsable ?? ''}
+          </Text>
+          <Text type="secondary">
+            Inicio {insp.inicio_at} · Fin {insp.fin_at ?? '—'}
+          </Text>
+          {insp.anulada_motivo && <Alert type="warning" showIcon message={`Anulada: ${insp.anulada_motivo}`} />}
+        </Space>
+      </Card>
+
+      <div className="lista-cards">
         {items.map((it) => (
-          <li key={it.item_id} className={`card item ${it.resultado ?? ''}`}>
-            <div className="muted">
+          <Card key={it.item_id} size="small" className={`item ${it.resultado ?? ''}`}>
+            <Text type="secondary">
               {it.area}
               {it.critico ? ' · Crítico' : ''}
-            </div>
-            <div>{it.texto}</div>
-            <div className="acciones">
-              <span className={`badge ${it.resultado === 'C' ? 'ok' : it.resultado === 'NC' ? 'nc' : 'na'}`}>
+            </Text>
+            <Paragraph style={{ margin: '6px 0 8px' }}>{it.texto}</Paragraph>
+            <Space wrap size={[6, 6]}>
+              <Tag color={it.resultado === 'C' ? 'success' : it.resultado === 'NC' ? 'error' : 'default'}>
                 {it.resultado === 'C' ? '✔ Cumple' : it.resultado === 'NC' ? '✘ No cumple' : '— N/A'}
-              </span>
-              {it.evidencias.length > 0 && <span className="badge info">{it.evidencias.length} evidencia(s)</span>}
-            </div>
-            {it.observacion && <div className="muted">Obs: {it.observacion}</div>}
+              </Tag>
+              {it.evidencias.length > 0 && <Tag color="blue">{it.evidencias.length} evidencia(s)</Tag>}
+            </Space>
+            {it.observacion && (
+              <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                <Text strong>Obs:</Text> {it.observacion}
+              </Paragraph>
+            )}
             {it.evidencias.length > 0 && (
               <div className="galeria-evidencias">
                 {it.evidencias.map((e) => (
@@ -85,26 +106,30 @@ export function DetalleInspeccion() {
                 ))}
               </div>
             )}
-          </li>
+          </Card>
         ))}
-      </ul>
+      </div>
 
       {esSupervisor && insp.estado === 'finalizada' && (
-        <section className="card">
-          <h3>Anular chequeo</h3>
-          <label htmlFor="motivo">Motivo (obligatorio)</label>
-          <textarea id="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={255} />
-          <div className="acciones">
-            <button className="btn danger" onClick={anular}>
-              Anular
-            </button>
-          </div>
-        </section>
+        <Card title="Anular chequeo" style={{ marginTop: 16 }}>
+          <Text strong>Motivo (obligatorio)</Text>
+          <Input.TextArea
+            id="motivo"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            maxLength={255}
+            rows={3}
+            style={{ marginTop: 8 }}
+          />
+          <Button danger style={{ marginTop: 12 }} onClick={anular}>
+            Anular
+          </Button>
+        </Card>
       )}
 
-      <div className="acciones">
-        <Link className="btn outline" to="/">
-          Volver
+      <div style={{ marginTop: 16 }}>
+        <Link to="/">
+          <Button icon={<ArrowLeftOutlined />}>Volver</Button>
         </Link>
       </div>
     </div>
