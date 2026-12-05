@@ -1,0 +1,1015 @@
+openapi: 3.1.0
+info:
+  title: CHECKS · API de auditorías e inspecciones
+  version: 0.2.0
+  description: |
+    API REST del módulo de auditorías y cierre de sede. Autenticación con JWT
+    (`Authorization: Bearer <token>`), validación Zod y ámbito por sede.
+    Borrador alineado con el código; revisar antes de publicar como contrato estable.
+servers:
+  - url: http://localhost:3000/api
+    description: Desarrollo local
+tags:
+  - name: Auth
+  - name: Usuarios
+  - name: Sedes
+  - name: Listas
+  - name: Inspecciones
+  - name: Evidencias
+  - name: No conformidades
+  - name: Reportes
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Desde:
+      name: desde
+      in: query
+      schema:
+        type: string
+        format: date
+    Hasta:
+      name: hasta
+      in: query
+      schema:
+        type: string
+        format: date
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        detalles:
+          type: array
+          items: {}
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+    LoginResponse:
+      type: object
+      required: [token, usuario]
+      properties:
+        token:
+          type: string
+        usuario:
+          $ref: '#/components/schemas/Usuario'
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        email:
+          type: string
+          format: email
+        rol:
+          type: string
+          enum: [admin, supervisor, operador]
+        cargo:
+          type: [string, 'null']
+          enum: [aseo, porteria, null]
+    Sede:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        direccion:
+          type: [string, 'null']
+        activa:
+          type: integer
+          enum: [0, 1]
+    SedeInput:
+      type: object
+      required: [nombre]
+      properties:
+        nombre:
+          type: string
+          minLength: 2
+        direccion:
+          type: [string, 'null']
+          maxLength: 200
+        activa:
+          type: boolean
+    Inspeccion:
+      type: object
+      properties:
+        id:
+          type: integer
+        sede_id:
+          type: integer
+        lista_id:
+          type: integer
+        estado:
+          type: string
+          enum: [borrador, finalizada, anulada]
+        fecha:
+          type: string
+          format: date
+        cumplimiento_pct:
+          type: [number, 'null']
+        sede:
+          type: string
+        lista:
+          type: string
+        responsable:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+    NoConformidad:
+      type: object
+      properties:
+        id:
+          type: integer
+        estado:
+          type: string
+          enum: [abierta, en_ejecucion, cerrada]
+        critica:
+          type: integer
+          enum: [0, 1]
+        vencida:
+          type: integer
+          enum: [0, 1]
+        area:
+          type: string
+        texto:
+          type: string
+        sede:
+          type: string
+        observacion:
+          type: [string, 'null']
+    Accion:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+          enum: [correctiva, preventiva]
+        causa_raiz:
+          type: string
+        accion:
+          type: string
+        responsable_id:
+          type: integer
+        fecha_limite:
+          type: string
+          format: date
+        estado:
+          type: string
+          enum: [abierta, en_ejecucion, ejecutada, verificada]
+  responses:
+    NoContent:
+      description: Operación correcta sin cuerpo
+    BadRequest:
+      description: Entrada inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Sin sesión o sesión vencida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Rol o sede sin permiso
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Conflicto de negocio o registro duplicado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: Límite de peticiones o intentos de login
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+paths:
+  /health:
+    get:
+      tags: [Auth]
+      security: []
+      summary: Estado de la API
+      responses:
+        '200':
+          description: API disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Iniciar sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Token y usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Usuario de la sesión
+      responses:
+        '200':
+          description: Usuario actual
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /usuarios:
+    get:
+      tags: [Usuarios]
+      summary: Listar usuarios (admin/supervisor)
+      responses:
+        '200':
+          description: Usuarios con sus sedes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Usuario'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Usuarios]
+      summary: Crear usuario (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, email, password, rol]
+              properties:
+                nombre:
+                  type: string
+                  minLength: 2
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                rol:
+                  type: string
+                  enum: [admin, supervisor, operador]
+                cargo:
+                  type: [string, 'null']
+                  enum: [aseo, porteria, null]
+                sedes:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '201':
+          description: Usuario creado
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /usuarios/{id}:
+    patch:
+      tags: [Usuarios]
+      summary: Actualizar usuario, rol, sedes, estado o contraseña (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                rol:
+                  type: string
+                  enum: [admin, supervisor, operador]
+                cargo:
+                  type: [string, 'null']
+                  enum: [aseo, porteria, null]
+                activo:
+                  type: boolean
+                password:
+                  type: string
+                  minLength: 8
+                sedes:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: Actualizado
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /sedes:
+    get:
+      tags: [Sedes]
+      summary: Listar sedes accesibles
+      responses:
+        '200':
+          description: Sedes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sede'
+    post:
+      tags: [Sedes]
+      summary: Crear sede (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SedeInput'
+      responses:
+        '201':
+          description: Sede creada
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /sedes/{id}:
+    patch:
+      tags: [Sedes]
+      summary: Editar sede (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SedeInput'
+      responses:
+        '200':
+          description: Actualizada
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sedes/{id}/pisos:
+    get:
+      tags: [Sedes]
+      summary: Listar pisos de una sede
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Pisos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+    post:
+      tags: [Sedes]
+      summary: Crear piso (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre:
+                  type: string
+                orden:
+                  type: integer
+      responses:
+        '201':
+          description: Piso creado
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sedes/{id}/pisos/{pid}:
+    patch:
+      tags: [Sedes]
+      summary: Editar piso (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: pid
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre:
+                  type: string
+                orden:
+                  type: integer
+      responses:
+        '200':
+          description: Actualizado
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Sedes]
+      summary: Eliminar piso (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: pid
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /listas:
+    get:
+      tags: [Listas]
+      summary: Listar listas de chequeo
+      responses:
+        '200':
+          description: Listas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+    post:
+      tags: [Listas]
+      summary: Crear lista con su primera versión (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, items]
+              properties:
+                nombre:
+                  type: string
+                descripcion:
+                  type: [string, 'null']
+                items:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        '201':
+          description: Lista creada
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /listas/{id}:
+    patch:
+      tags: [Listas]
+      summary: Activar o desactivar lista (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                activa:
+                  type: boolean
+      responses:
+        '200':
+          description: Actualizada
+  /listas/{id}/vigente:
+    get:
+      tags: [Listas]
+      summary: Versión vigente de una lista
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Versión vigente con ítems
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /listas/{id}/versiones:
+    post:
+      tags: [Listas]
+      summary: Publicar nueva versión (admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        '201':
+          description: Versión creada
+  /inspecciones:
+    get:
+      tags: [Inspecciones]
+      summary: Historial de inspecciones con filtros
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - name: sede_id
+          in: query
+          schema:
+            type: integer
+        - name: lista_id
+          in: query
+          schema:
+            type: integer
+        - name: responsable_id
+          in: query
+          schema:
+            type: integer
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [borrador, finalizada, anulada]
+        - $ref: '#/components/parameters/Desde'
+        - $ref: '#/components/parameters/Hasta'
+      responses:
+        '200':
+          description: Inspecciones visibles para el usuario
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Inspeccion'
+    post:
+      tags: [Inspecciones]
+      summary: Iniciar o retomar inspección
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sede_id, lista_id]
+              properties:
+                sede_id:
+                  type: integer
+                lista_id:
+                  type: integer
+      responses:
+        '201':
+          description: Inspección creada o existente
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /inspecciones/{id}:
+    get:
+      tags: [Inspecciones]
+      summary: Detalle de inspección con ítems y evidencias
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Detalle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inspeccion'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /inspecciones/{id}/respuestas/{itemId}:
+    put:
+      tags: [Inspecciones]
+      summary: Guardar respuesta de un ítem
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resultado]
+              properties:
+                resultado:
+                  type: string
+                  enum: [C, NC, NA]
+                observacion:
+                  type: [string, 'null']
+      responses:
+        '200':
+          description: Respuesta guardada
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /inspecciones/{id}/finalizar:
+    post:
+      tags: [Inspecciones]
+      summary: Finalizar inspección
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Inspección finalizada
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /inspecciones/{id}/anular:
+    post:
+      tags: [Inspecciones]
+      summary: Anular inspección (supervisor/admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo:
+                  type: string
+                  maxLength: 255
+      responses:
+        '200':
+          description: Anulada
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BadRequest'
+  /respuestas/{id}/evidencias:
+    post:
+      tags: [Evidencias]
+      summary: Subir foto de una respuesta
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archivo]
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Evidencia creada
+        '413':
+          description: Imagen demasiado grande
+        '415':
+          description: Formato no permitido
+  /evidencias/{id}:
+    get:
+      tags: [Evidencias]
+      summary: Descargar evidencia (requiere permiso sobre la sede)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Imagen
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Evidencias]
+      summary: Borrar evidencia en borrador
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Eliminada
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /no-conformidades:
+    get:
+      tags: [No conformidades]
+      summary: Listar no conformidades con filtros y paginación
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Page'
+        - name: estado
+          in: query
+          schema:
+            type: string
+            enum: [abierta, en_ejecucion, cerrada]
+        - name: sede_id
+          in: query
+          schema:
+            type: integer
+        - name: critica
+          in: query
+          schema:
+            type: string
+            enum: ['0', '1']
+        - name: vencidas
+          in: query
+          schema:
+            type: string
+            enum: ['0', '1']
+      responses:
+        '200':
+          description: No conformidades
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NoConformidad'
+  /no-conformidades/resumen:
+    get:
+      tags: [No conformidades]
+      summary: Resumen por estado
+      responses:
+        '200':
+          description: Conteos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  abiertas:
+                    type: integer
+                  en_ejecucion:
+                    type: integer
+                  cerradas:
+                    type: integer
+                  vencidas:
+                    type: integer
+  /no-conformidades/{id}:
+    get:
+      tags: [No conformidades]
+      summary: Detalle con evidencias de origen y acciones ACPM
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Detalle
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /no-conformidades/{id}/acpm:
+    post:
+      tags: [No conformidades]
+      summary: Crear acción correctiva/preventiva (supervisor/admin)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, causa_raiz, accion, responsable_id, fecha_limite]
+              properties:
+                tipo:
+                  type: string
+                  enum: [correctiva, preventiva]
+                causa_raiz:
+                  type: string
+                accion:
+                  type: string
+                responsable_id:
+                  type: integer
+                fecha_limite:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: Acción creada
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /acpm/{id}:
+    patch:
+      tags: [No conformidades]
+      summary: Ejecutar o actualizar acción
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                estado:
+                  type: string
+                  enum: [abierta, en_ejecucion, ejecutada]
+      responses:
+        '200':
+          description: Actualizada
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /acpm/{id}/evidencias:
+    post:
+      tags: [Evidencias]
+      summary: Adjuntar evidencia de cierre (solo responsable)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archivo]
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Evidencia creada
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /acpm/{id}/verificar:
+    post:
+      tags: [No conformidades]
+      summary: Verificar eficacia (supervisor/admin, no responsable)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verificacion_eficacia]
+              properties:
+                verificacion_eficacia:
+                  type: string
+      responses:
+        '200':
+          description: Verificada
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /reportes/cumplimiento:
+    get:
+      tags: [Reportes]
+      summary: Cumplimiento agrupado (supervisor/admin)
+      parameters:
+        - name: agrupar
+          in: query
+          schema:
+            type: string
+            enum: [sede, piso, responsable, lista]
+            default: sede
+        - name: sede_id
+          in: query
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/Desde'
+        - $ref: '#/components/parameters/Hasta'
+      responses:
+        '200':
+          description: Promedio y grupos
+  /reportes/no-conformidades:
+    get:
+      tags: [Reportes]
+      summary: Totales de no conformidades (supervisor/admin)
+      parameters:
+        - $ref: '#/components/parameters/Desde'
+        - $ref: '#/components/parameters/Hasta'
+      responses:
+        '200':
+          description: Totales, abiertas, vencidas y días promedio de cierre
+  /reportes/reincidencias:
+    get:
+      tags: [Reportes]
+      summary: Ítems reincidentes (supervisor/admin)
+      parameters:
+        - name: minimo
+          in: query
+          schema:
+            type: integer
+            minimum: 2
+            default: 3
+        - name: dias
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+        - $ref: '#/components/parameters/Desde'
+        - $ref: '#/components/parameters/Hasta'
+      responses:
+        '200':
+          description: Reincidencias agrupadas por área e ítem

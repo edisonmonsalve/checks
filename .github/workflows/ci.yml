@@ -48,14 +48,18 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - run: npm run test:coverage
-      - run: npm audit --omit=dev
-      # Prueba de humo de punta a punta contra MariaDB real
+      # Esquema y datos de prueba para las pruebas de integración y el smoke
       - name: Esquema + seed
         run: |
           touch .env
           node scripts/setup-db.mjs
+          npm run migrate -- --baseline
           npm run seed
+      - name: Pruebas y cobertura (incluye integración con MariaDB)
+        run: npm run test:coverage
+        env:
+          DB_INTEGRATION: '1'
+      - run: npm audit --omit=dev
       - name: Levantar API
         run: npm start &
       - name: Esperar API

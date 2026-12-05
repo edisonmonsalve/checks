@@ -38,8 +38,8 @@ checks/
 | Endurecimiento HTTP/configuración | ✅ `helmet`, CORS con allowlist, rate limit, JWT HS256, cierre ordenado |
 | Privacidad de evidencias | ✅ Re-codificación con `sharp`, sin EXIF/GPS, permisos restrictivos |
 | Auditoría y reglas de negocio | ✅ Cambios administrativos auditados, validaciones y paginación |
-| Frontend y accesibilidad | 🟡 Sesión global, Error Boundary, progreso/pisos accesibles; faltan miniaturas e iconos PWA |
-| Calidad y CI | 🟡 ESLint, Prettier, Vitest, cobertura, auditoría y smoke; faltan Docker y OpenAPI |
+| Frontend y accesibilidad | ✅ Sesión global, Error Boundary, progreso/pisos accesibles, miniaturas de evidencias e iconos PWA |
+| Calidad y CI | ✅ ESLint, Prettier, Vitest, cobertura, auditoría, smoke, Docker y OpenAPI |
 
 Informe completo y plan por bloques: [`docs/REVISION · Seguridad y buenas prácticas.md`](<docs/REVISION · Seguridad y buenas prácticas.md>). Política de seguridad: [`SECURITY.md`](SECURITY.md). Guía de contribución: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -171,7 +171,7 @@ Resumen verificable (RF/RN + RNF):
 
 ## API
 
-Prefijo `/api`. Todas salvo `POST /auth/login` y `GET /api/health` requieren Bearer. `GET /api/health` → `{ "ok": true }`.
+Prefijo `/api`. Todas salvo `POST /auth/login` y `GET /api/health` requieren Bearer. `GET /api/health` → `{ "ok": true }`. Contrato resumido: [`docs/openapi.yaml`](docs/openapi.yaml).
 
 | Módulo | Rutas |
 |---|---|
@@ -226,13 +226,13 @@ Prefijo `/api`. Todas salvo `POST /auth/login` y `GET /api/health` requieren Bea
 - `server/db/schema.sql` crea el esquema completo (`utf8mb4`). Después: `npm run seed`.
 - `server/db/migrations/20261204_revisiones.sql` para bases ya creadas (añade `ejecutada_por`, `vigente_key`, amplía `chk_verificador`).
 - `server/scripts/setup-db.mjs` aplica el esquema con `mysql2` (`multipleStatements`), sin cliente `mariadb` (se usa en CI).
-- Las migraciones son archivos SQL versionados. **Pendiente:** runner con tabla `schema_migrations` para aplicarlas de forma idempotente y registrar su estado.
+- `npm run migrate` aplica las migraciones pendientes, guarda su checksum en `schema_migrations` y detecta archivos modificados. Opciones: `--dry-run` y `--baseline` (marcar todo como aplicado tras crear el esquema desde cero).
 
 ## Pruebas
 
 ```bash
 cd server
-npm test               # 21 pruebas unitarias
+npm test               # 21 pruebas unitarias (las 3 de integración se omiten sin DB_INTEGRATION=1)
 npm run test:coverage  # cobertura v8 + reporte lcov
 
 cd ../client
@@ -241,6 +241,7 @@ npm run test:coverage
 ```
 
 - **Servidor:** cálculo de cumplimiento, validación de ids, listas `IN`, roles y traducción de errores HTTP 400/409/413/422.
+- **Integración (MariaDB):** una sola versión vigente por lista, verificador distinto de responsable/ejecutor y dueño único de evidencias. Se ejecutan con `DB_INTEGRATION=1` y el esquema aplicado (CI lo hace).
 - **Cliente:** persistencia del token, envío autenticado y cierre global de sesión ante un 401.
 - **Smoke e2e** contra MariaDB real (API encendida):
 
@@ -258,9 +259,9 @@ npm run format:check && npm run lint && npm run typecheck && npm run build && np
 - **ESLint 10 + Prettier** en ambos paquetes; `npm run format` corrige el estilo y `npm run format:check` lo verifica.
 - `server` typechequea también los tests con `tsconfig.test.json`; el build excluye `*.test.ts` de `dist/`.
 - `.github/workflows/ci.yml` usa **Node 22** y dos jobs:
-  - **`verificar`**: MariaDB 11 + `format:check`, `lint`, `typecheck`, `build`, `test:coverage`, `npm audit --omit=dev`, esquema, seed, arranque de la API y **smoke**.
+  - **`verificar`**: MariaDB 11 + `format:check`, `lint`, `typecheck`, `build`, esquema, seed, `test:coverage` (unitarias + integración con `DB_INTEGRATION=1`), `npm audit --omit=dev`, arranque de la API y **smoke**.
   - **`frontend`**: `format:check`, `lint`, `typecheck`, `test:coverage`, `build` y `npm audit --omit=dev`.
-- `.gitignore` excluye `.env`, `node_modules`, `dist`, `coverage`, `uploads` y `*.tsbuildinfo`.
+- `.gitignore` excluye `.env`, `.env.docker`, `node_modules`, `dist`, `coverage`, `uploads` y `*.tsbuildinfo`.
 
 ## Configuración
 
@@ -300,8 +301,8 @@ npm run format:check && npm run lint && npm run typecheck && npm run build && np
 ## Despliegue
 
 - `cd server && npm ci && npm run build && npm start` (+`mariadb schema` + `.env`). `cd client && npm ci && npm run build` servir `client/dist` estático; API `VITE_API_URL`.
-- **PWA** requiere HTTPS. **Puerto 3000** API. Node **20.19+** (CI usa 22). Reverso-proxy TLS. `.env` no va en la imagen.
-- **Pendiente:** `Dockerfile` + `docker-compose` reproducibles (RNF-12) y runner de migraciones.
+- **Docker Compose:** copia `.env.docker.example` a `.env.docker`, ajusta secretos y ejecuta `docker compose --env-file .env.docker up -d --build`. Levanta MariaDB, API y nginx con CSP, `/api` proxy y healthchecks. El `server/Dockerfile` corre como usuario `node` y el `client/Dockerfile` sirve la PWA con nginx.
+- **PWA** requiere HTTPS. **Puerto 3000** API y **8080** web por defecto. Node **20.19+** (CI usa 22). Reverso-proxy TLS. `.env` no va en la imagen.
 
 ## Buenas prácticas del repositorio
 

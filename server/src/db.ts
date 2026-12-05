@@ -18,7 +18,9 @@ export const pool = mysql.createPool({
 // Fecha/hora en la zona horaria de la sede (por defecto Colombia); también afecta CURDATE()/NOW() en SQL.
 // Evento 'connection' del pool mysql2 entrega la conexión callback (no promise): usar forma callback.
 pool.on('connection', (cx) => {
-  (cx as any).query('SET time_zone = ?', [env.DB_TIMEZONE], () => {});
+  (cx as any).query('SET time_zone = ?', [env.DB_TIMEZONE], (err: Error | null) => {
+    if (err) console.error(`No se pudo aplicar DB_TIMEZONE=${env.DB_TIMEZONE}:`, err.message);
+  });
 });
 
 type Cx = { query: (sql: string, params?: any[]) => Promise<any> };

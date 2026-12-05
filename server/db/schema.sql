@@ -161,6 +161,13 @@ CREATE TABLE evidencias (
   FOREIGN KEY (subida_por) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- Control de migraciones aplicadas (scripts/migrate.mjs)
+CREATE TABLE schema_migrations (
+  nombre      VARCHAR(255) NOT NULL PRIMARY KEY,
+  sha256      CHAR(64) NOT NULL,
+  aplicada_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Trazabilidad: nada se borra en silencio
 CREATE TABLE auditoria_log (
   id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

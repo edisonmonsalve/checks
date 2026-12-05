@@ -26,7 +26,7 @@ Los requisitos salen de: (a) el diagrama de partes de trabajo de mantenimiento (
 
 - Identificadores: RF (funcional), RNF (no funcional), RN (regla de negocio), CU (caso de uso), R (riesgo).
 - Prioridad (MoSCoW): **Debe**, **Debería**, **Podría**.
-- Estado: **Hecho** = API probada y pantalla diseñada (falta construir el frontend); **Backend** = API probada sin pantalla diseñada; **Pendiente** = sin construir ni diseñar.
+- Estado: **Hecho** = API y pantalla implementadas y verificadas; **Parcial** = una parte existe y otra sigue pendiente; **Pendiente** = sin construir ni diseñar. El avance real se revisa en la matriz de trazabilidad (§9) y en el informe de revisión.
 
 ## 2. Descripción general
 
@@ -48,7 +48,7 @@ Sistema nuevo e independiente. Se compone de un frontend web móvil primero (Rea
 
 ### 2.3 Entorno operativo
 
-Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últimas versiones). server con Node.js 20 o superior y MariaDB 10.5 o superior. Cámara del dispositivo para las evidencias.
+Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últimas versiones). Servidor con Node.js 20.19 o superior (recomendado 22 LTS) y MariaDB 10.5 o superior. Cámara del dispositivo para las evidencias. Despliegue reproducible con Docker y `docker-compose`.
 
 ### 2.4 Restricciones
 
@@ -235,7 +235,7 @@ Prototipo de 11 pantallas: 8 de celular (inicio de sesión, inicio, chequeo por 
 
 ### 8.3 Interfaz de software (API)
 
-API REST en JSON bajo `/api`, con autenticación por token. Módulos: auth, usuarios, sedes, listas, inspecciones, evidencias, no conformidades y ACPM, reportes. El detalle está en el archivo README del server y en el documento de diseño de la API.
+API REST en JSON bajo `/api`, con autenticación por token JWT. Módulos: auth, usuarios, sedes, listas, inspecciones, evidencias, no conformidades y ACPM, reportes. El contrato resumido está en [`openapi.yaml`](openapi.yaml) y las notas de operación en [`../server/README.md`](../server/README.md).
 
 ## 9. Matriz de trazabilidad (resumen)
 
@@ -248,8 +248,13 @@ API REST en JSON bajo `/api`, con autenticación por token. Módulos: auth, usua
 | RF-22 a RF-26 | 3 · No cumple y evidencia | evidencias | Prueba de humo: subir y rechazar archivo inválido |
 | RF-27 a RF-31 | 6 · No conformidades | no conformidades | Prueba de humo: NC creada y cerrada |
 | RF-32 a RF-37 | 4 · Plan de acción | ACPM | Prueba de humo: ejecutar y verificar |
-| RF-38 a RF-40 | 7 · Reportes | reportes | Prueba de humo: reporte por piso |
-| RN-02 | 2 · Chequeo | inspecciones | Prueba unitaria del cálculo |
+| RF-38 a RF-40 | 7 · Reportes | reportes | Prueba de humo: reporte por piso; prueba unitaria del cálculo |
+| RN-02 | 2 · Chequeo | inspecciones | Prueba unitaria del cálculo (`calcularCumplimiento`) |
+| RN-06/RN-08 | 4 · Plan de acción | ACPM | `CHECK` de verificador distinto de responsable y ejecutada_por + pruebas de integración |
+| RN-12 | 7 · Reportes | reportes | Umbral de cumplimiento del 90 % en reportes |
+| RNF-09 | — | server + client | ESLint, Prettier, TypeScript estricto, Vitest, cobertura y CI |
+| RNF-10 | — | `server/db` | Transacciones, `UNIQUE`, `CHECK`, FK y una sola versión vigente por lista |
+| RNF-12 | — | despliegue | `.env.example`, `Dockerfile`, `docker-compose.yml` y runner de migraciones |
 
 ## 10. Alcance por versiones
 
@@ -291,6 +296,7 @@ Preguntas abiertas que pueden cambiar requisitos:
 | Versión | Fecha | Cambio |
 | --- | --- | --- |
 | 0.1 | 4 de diciembre de 2026 | Primer borrador a partir del diagrama inicial, las conversaciones de diseño, el prototipo y el backend probado |
+| 0.2 | 5 de diciembre de 2026 | Estado de requisitos actualizado; OpenAPI, Docker, migraciones y pruebas de integración enlazados desde la trazabilidad |
 
 ## 14. Glosario
 

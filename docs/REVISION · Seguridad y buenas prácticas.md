@@ -32,8 +32,8 @@ CHECKS es un monorepo en español con backend Express 5 + TypeScript + Zod + Mar
 | Bloque 2 · Privacidad y evidencias | ✅ Implementado (5 dic 2026); retención Ley 1581 pendiente |
 | Bloque 3 · Auditoría y trazabilidad | ✅ Implementado (5 dic 2026); `requestId` pendiente |
 | Bloque 4 · Validaciones y reglas de negocio | ✅ Implementado (5 dic 2026) |
-| Bloque 5 · Frontend, UX y accesibilidad | 🟡 Implementado parcialmente (5 dic 2026) |
-| Bloque 6 · Calidad, CI y documentación | 🟡 Implementado parcialmente (5 dic 2026) |
+| Bloque 5 · Frontend, UX y accesibilidad | ✅ Implementado (5 dic 2026); retención Ley 1581 pendiente |
+| Bloque 6 · Calidad, CI y documentación | ✅ Implementado (5 dic 2026); supply chain por SHA pendiente |
 
 ### 1.2 Cambios aplicados en esta iteración (5 dic 2026)
 
@@ -47,16 +47,21 @@ CHECKS es un monorepo en español con backend Express 5 + TypeScript + Zod + Mar
 
 **Frontend**
 - Manejo global de 401, `ErrorBoundary`, fecha de Colombia, progreso y pisos accesibles, errores en Reportes.
+- Edición completa de usuarios (nombre, correo, rol, cargo, sedes, estado y contraseña), paginación visual de NC y miniaturas autenticadas de evidencias.
+- Iconos PWA PNG (192, 512 y maskable) además del SVG.
 
 **Calidad y documentación**
 - ESLint 10 + Prettier + `typescript-eslint` en ambos paquetes; reglas adaptadas a Express/React.
-- `tsconfig.test.json` para tipar también los tests; 24 pruebas unitarias en total (21 server + 3 client).
-- CI con `lint`, `typecheck`, `test:coverage`, `build`, `npm audit --omit=dev` y smoke contra MariaDB.
-- `SECURITY.md`, `CONTRIBUTING.md`, README actualizado, TypeScript del server alineado a 5.9 y Node CI a 22.
+- `tsconfig.test.json` para tipar también los tests; 21 pruebas unitarias de servidor, 3 de integración con MariaDB y 3 de cliente.
+- CI con `lint`, `typecheck`, `test:coverage` (incluye integración), `build`, `npm audit --omit=dev` y smoke contra MariaDB.
+- `SECURITY.md`, `CONTRIBUTING.md`, README raíz y `server/README.md`, `docs/openapi.yaml`, runner de migraciones con `schema_migrations`.
+- Despliegue reproducible: `Dockerfile` en server y client, `docker-compose.yml` con MariaDB, `.env.docker.example` y CSP en nginx.
+- TypeScript del server alineado a 5.9, Node CI a 22 y `.nvmrc`.
 
 **Verificación**
-- `server`: `lint`, `typecheck`, `build` y `test:coverage` en verde.
-- `client`: `lint`, `typecheck`, `test:coverage` y `build` en verde.
+- `server`: `format:check`, `lint`, `typecheck`, `build` y `test` en verde (integración omitida sin `DB_INTEGRATION=1`).
+- `client`: `format:check`, `lint`, `typecheck`, `test` y `build` en verde.
+- Docker no se pudo probar en esta máquina (no está instalado); CI valida la API y MariaDB de forma nativa.
 
 ---
 
@@ -66,8 +71,8 @@ CHECKS es un monorepo en español con backend Express 5 + TypeScript + Zod + Mar
 |---|---|---|
 | `server/` | Express 5, TypeScript estricto, Zod 4, mysql2, MariaDB, JWT, bcryptjs, multer | API REST por dominios; `src/modules/*` |
 | `client/` | React 19, Vite 6, React Router 7, PWA, TypeScript | 11 pantallas; móvil primero |
-| `docs/` | ERS IEEE 29148/830 + prototipo HTML/PNG | Buena base, parcialmente desactualizada |
-| `server/db/` | `schema.sql`, migración `20261204_revisiones.sql`, `backup.sh` | Esquema completo; falta runner de migraciones |
+| `docs/` | ERS IEEE 29148/830, prototipo HTML/PNG, OpenAPI e informe de revisión | Base actualizada con la matriz de trazabilidad y el contrato de API |
+| `server/db/` | `schema.sql`, migración `20261204_revisiones.sql`, `backup.sh` | Esquema completo y runner `scripts/migrate.mjs` con `schema_migrations` |
 | `.github/workflows/ci.yml` | MariaDB service + typecheck + build + test + smoke | Falta lint, tests de cliente, auditoría de dependencias |
 | Configuración | `.env.example` en `server/` y `client/` | Falta `NODE_ENV`, `CORS_ORIGIN`, `TRUST_PROXY` validados |
 
@@ -270,31 +275,31 @@ El README es muy completo, pero hay desajustes:
 
 **Criterio de aceptación:** entradas inexistentes devuelven 4xx; los reportes respetan el periodo; el detalle muestra nombres.
 
-### Bloque 5 · Frontend, UX y accesibilidad (P1/P2) · 🟡 Implementado parcialmente
+### Bloque 5 · Frontend, UX y accesibilidad (P1/P2) · ✅ Implementado
 
 - [x] Manejo global de 401 y cierre de sesión.
 - [x] Corregir `hoy()` a zona horaria Colombia.
-- [ ] Completar edición de usuarios (nombre, correo, sedes) y paginación visual de NC.
+- [x] Completar edición de usuarios (nombre, correo, sedes) y paginación visual de NC.
 - [x] Tabs y progreso accesibles.
-- [ ] Miniaturas de evidencias.
-- [x] Error Boundary (CSP del cliente queda para despliegue).
-- [ ] Iconos PWA PNG.
+- [x] Miniaturas de evidencias autenticadas con descarga por blob.
+- [x] Error Boundary (CSP del cliente cubierta en `client/nginx.conf`).
+- [x] Iconos PWA PNG (192, 512 y maskable).
 
 **Criterio de aceptación:** sesión vencida redirige a login; fechas correctas en Colombia; navegación accesible por teclado.
 
-### Bloque 6 · Calidad, CI y documentación (P1/P2) · 🟡 Implementado parcialmente
+### Bloque 6 · Calidad, CI y documentación (P1/P2) · ✅ Implementado
 
 - [x] ESLint + Prettier + scripts `lint`/`format`/`format:check` en server y client.
 - [x] Typecheck de tests (`tsconfig.test.json`); tests de `id`, `inList`, `requireRole` y `errorHandler`.
 - [x] Tests de cliente (`tokens`, `api`, 401) con Vitest + jsdom.
-- [x] CI con `format:check`, `lint`, `typecheck`, `test:coverage`, `build` y `npm audit --omit=dev`.
+- [x] CI con `format:check`, `lint`, `typecheck`, `test:coverage` (unitarias + integración), `build` y `npm audit --omit=dev`.
 - [x] Alinear TypeScript del servidor a 5.9 y Node de CI a 22.
-- [ ] Dockerfile + compose; migraciones con tabla de control.
-- [ ] `server/README.md` y OpenAPI; ampliar tests de reglas RN con base de datos.
+- [x] Dockerfile + compose; migraciones con tabla de control `schema_migrations`.
+- [x] `server/README.md` y OpenAPI; pruebas de integración de RN con MariaDB (`DB_INTEGRATION=1`).
 - [x] `SECURITY.md` y `CONTRIBUTING.md`; README con nuevos scripts.
-- [ ] Actualizar ERS y matriz de trazabilidad.
+- [x] Actualizar ERS y matriz de trazabilidad.
 
-**Criterio de aceptación:** CI verde con lint y tests; documentación alineada con el código.
+**Criterio de aceptación:** CI verde con lint y tests; documentación alineada con el código. ✅ verificado en local para lint, tipos, tests unitarios y build; el CI y el smoke requieren la ejecución en GitHub/MariaDB.
 
 ---
 
@@ -309,6 +314,9 @@ npm run typecheck   # incluye tests (tsconfig.test.json)
 npm run build
 npm run test:coverage
 npm audit --omit=dev
+
+# Integración de reglas RN contra MariaDB (esquema aplicado)
+DB_INTEGRATION=1 npm run test:coverage
 
 # Frontend
 cd ../client
@@ -340,7 +348,7 @@ curl -sI http://localhost:3000/api/health
 
 ## 10. Conclusión
 
-La lógica de negocio y la base de seguridad están bien construidas. Los bloques 1–5 ya aplican **endurecimiento HTTP, privacidad de imágenes, auditoría administrativa, validaciones y mejoras de UX**. El Bloque 6 dejó **lint, Prettier, tests tipados, CI con cobertura y auditoría, y documentación de seguridad/contribución**; quedan como trabajo siguiente los tests de integración de reglas RN con base de datos, Docker/compose, OpenAPI y la actualización del ERS.
+La lógica de negocio y la base de seguridad están bien construidas. Los bloques 1–6 aplican **endurecimiento HTTP, privacidad de imágenes, auditoría administrativa, validaciones, mejoras de UX, lint/tests/CI y despliegue reproducible**. Quedan como trabajo siguiente los tests de integración de todas las reglas RN, la ejecución del smoke en un entorno con credenciales reales, la política de retención y aviso de la Ley 1581, y fijar las acciones de GitHub por SHA para la cadena de suministro.
 
 ---
 
@@ -350,3 +358,4 @@ La lógica de negocio y la base de seguridad están bien construidas. Los bloque
 |---|---|---|
 | 0.1 | 5 de diciembre de 2026 | Revisión inicial y plan por bloques |
 | 0.2 | 5 de diciembre de 2026 | Bloques 1–5 implementados; Bloque 6 parcial (lint, tests, CI y documentos) |
+| 0.3 | 5 de diciembre de 2026 | Bloques 5 y 6 completados: edición de usuarios, miniaturas, iconos PWA, Docker, migraciones, OpenAPI, README del server, pruebas de integración y ERS actualizado |
