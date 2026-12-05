@@ -411,3 +411,26 @@ button:focus {
   width: auto;
   min-height: auto;
 }
+.galeria-evidencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.evidencia-mini {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--borde);
+  background: var(--gris);
+  display: inline-block;
+}
+.evidencia-mini.cargando {
+  animation: pulso 1.2s ease-in-out infinite;
+}
+@keyframes pulso {
+  50% {
+    opacity: 0.45;
+  }
+}

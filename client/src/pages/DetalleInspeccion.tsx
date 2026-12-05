@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { get, post, ApiError } from '../api';
 import { useAuth } from '../auth';
+import { EvidenciaImg } from '../components/EvidenciaImg';
 import type { Inspeccion } from '../types';
 
 export function DetalleInspeccion() {
@@ -77,6 +78,13 @@ export function DetalleInspeccion() {
               {it.evidencias.length > 0 && <span className="badge info">{it.evidencias.length} evidencia(s)</span>}
             </div>
             {it.observacion && <div className="muted">Obs: {it.observacion}</div>}
+            {it.evidencias.length > 0 && (
+              <div className="galeria-evidencias">
+                {it.evidencias.map((e) => (
+                  <EvidenciaImg key={e} id={e} />
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>

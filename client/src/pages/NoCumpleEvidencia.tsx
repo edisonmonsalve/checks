@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { get, put, del, subirArchivo, ApiError } from '../api';
+import { EvidenciaImg } from '../components/EvidenciaImg';
 import type { Inspeccion, ItemInspeccion } from '../types';
 
 export function NoCumpleEvidencia() {
@@ -133,11 +134,16 @@ export function NoCumpleEvidencia() {
           <h3>Evidencias</h3>
           <ul className="lista">
             {evidencias.map((e) => (
-              <li key={e} className="muted">
-                Evidencia #{e}{' '}
-                <button className="btn outline sm" onClick={() => borrar(e)}>
-                  Borrar
-                </button>
+              <li key={e} className="card">
+                <div className="galeria-evidencias">
+                  <EvidenciaImg id={e} />
+                </div>
+                <div className="acciones">
+                  <span className="muted">Evidencia #{e}</span>
+                  <button className="btn outline sm" onClick={() => borrar(e)}>
+                    Borrar
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

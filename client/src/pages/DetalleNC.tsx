@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { get, post, patch, subirArchivo, ApiError } from '../api';
 import { useAuth } from '../auth';
+import { EvidenciaImg } from '../components/EvidenciaImg';
 import type { NCDetalle, UsuarioAdmin } from '../types';
 
 const hoy = () =>
@@ -106,6 +107,13 @@ export function DetalleNC() {
         </div>
         {nc.observacion && <div className="muted">Obs: {nc.observacion}</div>}
         <div className="muted">{nc.evidencias_origen.length} foto(s) de origen</div>
+        {nc.evidencias_origen.length > 0 && (
+          <div className="galeria-evidencias">
+            {nc.evidencias_origen.map((e) => (
+              <EvidenciaImg key={e} id={e} />
+            ))}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -136,6 +144,13 @@ export function DetalleNC() {
                   Responsable: {a.responsable} · Límite: {a.fecha_limite}
                 </div>
                 <div className="muted">{a.evidencias.length} evidencia(s) de cierre</div>
+                {a.evidencias.length > 0 && (
+                  <div className="galeria-evidencias">
+                    {a.evidencias.map((e) => (
+                      <EvidenciaImg key={e} id={e} />
+                    ))}
+                  </div>
+                )}
                 {a.verificacion_eficacia && <div className="muted">Verificación: {a.verificacion_eficacia}</div>}
 
                 {esResponsable && a.estado !== 'verificada' && nc.estado !== 'cerrada' && (

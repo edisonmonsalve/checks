@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { get } from '../api';
+import { ApiError, get } from '../api';
 import type { NCResumen, ResumenNC, Sede } from '../types';
 
 export function NoConformidades() {
@@ -8,16 +8,25 @@ export function NoConformidades() {
   const [resumen, setResumen] = useState<ResumenNC | null>(null);
   const [sedes, setSedes] = useState<Sede[]>([]);
   const [f, setF] = useState({ estado: '', sede_id: '', critica: '', vencidas: '' });
+  const [page, setPage] = useState(1);
+  const [hayMas, setHayMas] = useState(false);
+  const [error, setError] = useState('');
 
   const cargar = useCallback(async () => {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ limit: '20', page: String(page) });
     if (f.estado) params.set('estado', f.estado);
     if (f.sede_id) params.set('sede_id', f.sede_id);
     if (f.critica) params.set('critica', f.critica);
     if (f.vencidas) params.set('vencidas', f.vencidas);
-    const qs = params.toString();
-    setNcs(await get<NCResumen[]>(`/no-conformidades${qs ? '?' + qs : ''}`)); // RF-29
-  }, [f]);
+    try {
+      const rows = await get<NCResumen[]>(`/no-conformidades?${params.toString()}`); // RF-29
+      setNcs(rows);
+      setHayMas(rows.length === 20);
+      setError('');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudieron cargar las no conformidades');
+    }
+  }, [f, page]);
 
   useEffect(() => {
     void cargar();
@@ -31,9 +40,19 @@ export function NoConformidades() {
       .catch(() => {});
   }, []);
 
+  function cambiarFiltro(campo: keyof typeof f, valor: string) {
+    setF((prev) => ({ ...prev, [campo]: valor }));
+    setPage(1);
+  }
+
   return (
     <div>
       <h1>No conformidades</h1>
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
 
       {resumen && (
         <div className="grid cols-2">
@@ -56,7 +75,7 @@ export function NoConformidades() {
         <div className="grid cols-2">
           <div>
             <label>Estado</label>
-            <select value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value })}>
+            <select value={f.estado} onChange={(e) => cambiarFiltro('estado', e.target.value)}>
               <option value="">Todos</option>
               <option value="abierta">Abierta</option>
               <option value="en_ejecucion">En ejecución</option>
@@ -65,7 +84,7 @@ export function NoConformidades() {
           </div>
           <div>
             <label>Sede</label>
-            <select value={f.sede_id} onChange={(e) => setF({ ...f, sede_id: e.target.value })}>
+            <select value={f.sede_id} onChange={(e) => cambiarFiltro('sede_id', e.target.value)}>
               <option value="">Todas</option>
               {sedes.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -76,7 +95,7 @@ export function NoConformidades() {
           </div>
           <div>
             <label>Criticidad</label>
-            <select value={f.critica} onChange={(e) => setF({ ...f, critica: e.target.value })}>
+            <select value={f.critica} onChange={(e) => cambiarFiltro('critica', e.target.value)}>
               <option value="">Todas</option>
               <option value="1">Crítica</option>
               <option value="0">No crítica</option>
@@ -84,7 +103,7 @@ export function NoConformidades() {
           </div>
           <div>
             <label>Vencidas</label>
-            <select value={f.vencidas} onChange={(e) => setF({ ...f, vencidas: e.target.value })}>
+            <select value={f.vencidas} onChange={(e) => cambiarFiltro('vencidas', e.target.value)}>
               <option value="">Todas</option>
               <option value="1">Solo vencidas</option>
             </select>
@@ -115,6 +134,18 @@ export function NoConformidades() {
             </li>
           ))}
         </ul>
+      )}
+
+      {(page > 1 || hayMas) && (
+        <div className="acciones" aria-label="Paginación de no conformidades">
+          <button className="btn outline sm" disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            Anterior
+          </button>
+          <span className="muted">Página {page}</span>
+          <button className="btn outline sm" disabled={!hayMas} onClick={() => setPage((p) => p + 1)}>
+            Siguiente
+          </button>
+        </div>
       )}
     </div>
   );
