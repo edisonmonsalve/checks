@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
+import { Alert, Button, Card, Progress, Space, Spin, Tag, Typography } from 'antd';
+import { CheckCircleFilled, CloseCircleFilled, MinusCircleFilled } from '@ant-design/icons';
 import { get, put, post, ApiError } from '../api';
 import type { Inspeccion, ItemInspeccion, Resultado } from '../types';
+
+const { Title, Text, Paragraph } = Typography;
 
 export function Chequeo() {
   const { id } = useParams();
@@ -36,10 +40,12 @@ export function Chequeo() {
   const total = items.length;
   const itemsPiso = items.filter((i) => i.area === pisoActivo);
   const pendientes = items.filter((i) => !i.resultado).length;
+  const pct = total ? Math.round((respondidos / total) * 100) : 0;
 
   async function responder(it: ItemInspeccion, resultado: Resultado) {
     if (!editable) return;
     setMsg('');
+    setError('');
     try {
       await put(`/inspecciones/${id}/respuestas/${it.item_id}`, { resultado, observacion: it.observacion ?? undefined });
       await cargar();
@@ -64,54 +70,62 @@ export function Chequeo() {
     }
   }
 
-  if (!insp) return <div className="cargando">Cargando…</div>;
+  if (!insp) {
+    return (
+      <div style={{ padding: 48, textAlign: 'center' }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
 
   return (
     <div>
-      <h1>Chequeo por piso</h1>
-      <p className="muted">
-        {insp.lista ?? ''} · sede {insp.sede ?? insp.sede_id}
-      </p>
-
-      {/* Avance (RF-14) */}
-      <div aria-label={`Avance ${respondidos} de ${total}`}>
-        {respondidos} de {total} respondidos · {pendientes} pendientes
-      </div>
-      <div
-        className="progreso"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={respondidos}
-        aria-label={`Avance: ${respondidos} de ${total}`}
-      >
-        <span style={{ width: total ? `${(respondidos / total) * 100}%` : '0%' }} />
+      <div className="page-header">
+        <div>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            Chequeo por piso
+          </Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            {insp.lista ?? 'Lista'} · {insp.sede ?? `Sede ${insp.sede_id}`}
+          </Paragraph>
+        </div>
+        <Tag color={insp.estado === 'finalizada' ? 'success' : insp.estado === 'anulada' ? 'error' : 'processing'}>
+          {insp.estado === 'finalizada' ? 'Finalizada' : insp.estado === 'anulada' ? 'Anulada' : 'Borrador'}
+        </Tag>
       </div>
 
-      {error && (
-        <div className="error" role="alert">
-          {error}
+      <Card style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+          <Text strong>Avance</Text>
+          <Text type="secondary">
+            {respondidos} de {total} respondidos · {pendientes} pendientes
+          </Text>
         </div>
-      )}
-      {msg && (
-        <div className="ok-msg" role="status">
-          {msg}
-        </div>
-      )}
+        <Progress
+          percent={pct}
+          status={insp.estado === 'anulada' ? 'exception' : pct === 100 ? 'success' : 'active'}
+          aria-label={`Avance: ${respondidos} de ${total}`}
+        />
+      </Card>
+
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}
+      {msg && <Alert type="success" showIcon message={msg} style={{ marginBottom: 16 }} />}
 
       {!editable && (
-        <div className="card">
-          <strong>{insp.estado === 'finalizada' ? `Chequeo finalizado · ${insp.cumplimiento_pct ?? ''} %` : 'Chequeo anulado'}</strong>
-          {insp.anulada_motivo && <div className="muted">Motivo: {insp.anulada_motivo}</div>}
-          <div className="acciones">
-            <Link className="btn outline" to={`/inspecciones/${id}/detalle`}>
-              Ver detalle
+        <Alert
+          type={insp.estado === 'finalizada' ? 'success' : 'warning'}
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={insp.estado === 'finalizada' ? `Chequeo finalizado · ${insp.cumplimiento_pct ?? ''} %` : 'Chequeo anulado'}
+          description={insp.anulada_motivo ? `Motivo: ${insp.anulada_motivo}` : undefined}
+          action={
+            <Link to={`/inspecciones/${id}/detalle`}>
+              <Button size="small">Ver detalle</Button>
             </Link>
-          </div>
-        </div>
+          }
+        />
       )}
 
-      {/* Navegación por piso (RF-14) */}
       <div className="pisos" role="group" aria-label="Pisos">
         {pisos.map((p) => {
           const hechos = items.filter((i) => i.area === p && i.resultado).length;
@@ -119,6 +133,7 @@ export function Chequeo() {
           return (
             <button
               key={p}
+              type="button"
               aria-pressed={p === pisoActivo}
               className={p === pisoActivo ? 'piso-btn activo' : 'piso-btn'}
               onClick={() => setPisoActivo(p)}
@@ -129,51 +144,79 @@ export function Chequeo() {
         })}
       </div>
 
-      <ul className="lista">
+      <div className="lista-cards">
         {itemsPiso.map((it) => (
-          <li key={it.item_id} className={`card item ${it.resultado ?? ''}`}>
-            <div>
-              {it.critico ? <span className="badge nc">Crítico</span> : null}{' '}
-              {it.foto_requerida ? <span className="badge info">Foto requerida</span> : null}
+          <Card key={it.item_id} className={`item ${it.resultado ?? ''}`} size="small">
+            <Space size={[6, 6]} wrap style={{ marginBottom: 8 }}>
+              {it.critico ? <Tag color="error">Crítico</Tag> : null}
+              {it.foto_requerida ? <Tag color="blue">Foto requerida</Tag> : null}
+              {it.resultado && <Tag color={colorResultado(it.resultado)}>{etiquetaResultado(it.resultado)}</Tag>}
+            </Space>
+
+            <Paragraph style={{ marginBottom: 8, fontSize: 15 }}>{it.texto}</Paragraph>
+            {it.observacion && (
+              <Paragraph type="secondary" style={{ marginBottom: 8 }}>
+                <Text strong>Obs:</Text> {it.observacion}
+              </Paragraph>
+            )}
+            {it.evidencias.length > 0 && (
+              <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                {it.evidencias.length} evidencia(s)
+              </Text>
+            )}
+
+            <div className="seg-respuesta" role="group" aria-label={`Resultado para ${it.texto}`}>
+              <button
+                type="button"
+                className={it.resultado === 'C' ? 'seg-btn sel-C' : 'seg-btn'}
+                disabled={!editable}
+                onClick={() => responder(it, 'C')}
+              >
+                <CheckCircleFilled /> Cumple
+              </button>
+              <button
+                type="button"
+                className={it.resultado === 'NC' ? 'seg-btn sel-NC' : 'seg-btn'}
+                disabled={!editable}
+                onClick={() => responder(it, 'NC')}
+              >
+                <CloseCircleFilled /> No cumple
+              </button>
+              <button
+                type="button"
+                className={it.resultado === 'NA' ? 'seg-btn sel-NA' : 'seg-btn'}
+                disabled={!editable}
+                onClick={() => responder(it, 'NA')}
+              >
+                <MinusCircleFilled /> N/A
+              </button>
             </div>
-            <div style={{ margin: '6px 0' }}>{it.texto}</div>
-            {it.observacion && <div className="muted">Obs: {it.observacion}</div>}
-            {it.evidencias.length > 0 && <div className="muted">{it.evidencias.length} evidencia(s)</div>}
-            {/* RNF-05: máximo 2 toques para responder; botones ≥44px; nunca solo color. */}
-            <div className="seg" role="group" aria-label="Resultado">
-              <button className={it.resultado === 'C' ? 'sel-C' : ''} disabled={!editable} onClick={() => responder(it, 'C')}>
-                ✔ Cumple
-              </button>
-              <button className={it.resultado === 'NC' ? 'sel-NC' : ''} disabled={!editable} onClick={() => responder(it, 'NC')}>
-                ✘ No cumple
-              </button>
-              <button className={it.resultado === 'NA' ? 'sel-NA' : ''} disabled={!editable} onClick={() => responder(it, 'NA')}>
-                — N/A
-              </button>
-            </div>
+
             {it.resultado === 'NC' && editable && (
-              <div className="acciones">
-                <Link className="btn outline sm" to={`/inspecciones/${id}/no-cumple/${it.item_id}`}>
-                  Observación + foto
+              <div style={{ marginTop: 12 }}>
+                <Link to={`/inspecciones/${id}/no-cumple/${it.item_id}`}>
+                  <Button>Observación y foto</Button>
                 </Link>
               </div>
             )}
-          </li>
+          </Card>
         ))}
-      </ul>
+      </div>
 
       {editable && (
-        <div className="acciones">
-          <button
-            className="btn btn-block"
-            disabled={busy || pendientes > 0}
-            onClick={finalizar}
-            title={pendientes > 0 ? `Faltan ${pendientes} ítems` : ''}
-          >
-            {busy ? 'Finalizando…' : pendientes > 0 ? `Finalizar (faltan ${pendientes})` : 'Finalizar chequeo'}
-          </button>
+        <div style={{ marginTop: 20, position: 'sticky', bottom: 12 }}>
+          <Button type="primary" size="large" block loading={busy} disabled={pendientes > 0} onClick={finalizar}>
+            {pendientes > 0 ? `Finalizar (faltan ${pendientes})` : 'Finalizar chequeo'}
+          </Button>
         </div>
       )}
     </div>
   );
+}
+
+function etiquetaResultado(r: Resultado) {
+  return r === 'C' ? 'Cumple' : r === 'NC' ? 'No cumple' : 'N/A';
+}
+function colorResultado(r: Resultado) {
+  return r === 'C' ? 'success' : r === 'NC' ? 'error' : 'default';
 }

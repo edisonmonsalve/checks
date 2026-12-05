@@ -884,3 +884,57 @@ h5,
 .card-inspeccion-body > :last-child {
   margin-left: auto;
 }
+.seg-respuesta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.seg-btn {
+  min-height: 48px;
+  border: 1px solid var(--borde);
+  background: #fbfcfd;
+  border-radius: 10px;
+  font-weight: 600;
+  color: #344054;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all var(--transicion);
+}
+.seg-btn:hover:not(:disabled) {
+  border-color: #9fb4c7;
+  background: #f4f8fb;
+}
+.seg-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.seg-btn.sel-C {
+  background: var(--ok);
+  color: #fff;
+  border-color: var(--ok);
+}
+.seg-btn.sel-NC {
+  background: var(--nc);
+  color: #fff;
+  border-color: var(--nc);
+}
+.seg-btn.sel-NA {
+  background: #667085;
+  color: #fff;
+  border-color: #667085;
+}
+@media (max-width: 520px) {
+  .seg-respuesta {
+    grid-template-columns: 1fr;
+  }
+  .seg-btn {
+    justify-content: flex-start;
+    padding: 0 14px;
+  }
+}
