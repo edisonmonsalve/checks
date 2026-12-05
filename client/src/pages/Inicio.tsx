@@ -47,7 +47,10 @@ export function Inicio() {
 
   return (
     <div>
-      <h1>Inicio</h1>
+      <div className="page-header">
+        <h1>Inicio</h1>
+        <p className="page-sub">Registra un chequeo de cierre o continúa uno en curso.</p>
+      </div>
       {error && (
         <div className="error" role="alert">
           {error}
@@ -79,9 +82,9 @@ export function Inicio() {
         </div>
       </section>
 
-      <h2>Mis chequeos recientes</h2>
+      <h2 className="section-title">Mis chequeos recientes</h2>
       {historial.length === 0 ? (
-        <p className="muted">Sin chequeos todavía.</p>
+        <div className="estado-vacio">Sin chequeos todavía. Cuando inicies uno, aparecerá aquí.</div>
       ) : (
         <ul className="lista">
           {historial.map((i) => (

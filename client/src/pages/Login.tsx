@@ -31,29 +31,42 @@ export function Login() {
     <div className="login-wrap">
       <form className="login-card" onSubmit={onSubmit}>
         <div className="brand">
-          <img src="/icon.svg" alt="" width={32} height={32} />
-          <span>DISCOL · Auditorías</span>
+          <img src="/icon.svg" alt="" width={36} height={36} />
+          <span>DISCOL</span>
         </div>
-        <h1>Inicio de sesión</h1>
+        <h1>Auditorías y cierre de sede</h1>
+        <p className="muted" style={{ textAlign: 'center', marginTop: -8, marginBottom: 20 }}>
+          Ingresa con tu correo corporativo.
+        </p>
         {error && (
           <div className="error" role="alert">
             {error}
           </div>
         )}
         <label htmlFor="email">Correo</label>
-        <input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input
+          id="email"
+          type="email"
+          autoComplete="username"
+          placeholder="nombre@discol.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
         <label htmlFor="password">Contraseña</label>
         <input
           id="password"
           type="password"
           autoComplete="current-password"
+          placeholder="Tu contraseña"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        <button className="btn btn-block" style={{ marginTop: 16 }} disabled={busy} type="submit">
+        <button className="btn btn-block" style={{ marginTop: 20 }} disabled={busy} type="submit">
           {busy ? 'Entrando…' : 'Entrar'}
         </button>
+        <p className="login-ayuda">Acceso para personal autorizado de DISCOL.</p>
       </form>
     </div>
   );
