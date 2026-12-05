@@ -25,7 +25,7 @@ export function DetalleInspeccion() {
 
   async function anular() {
     if (motivo.trim().length < 5) {
-      setError('El motivo es obligatorio (mÃ­n. 5 caracteres)');
+      setError('El motivo es obligatorio (mín. 5 caracteres)');
       return;
     }
     try {
@@ -36,12 +36,7 @@ export function DetalleInspeccion() {
     }
   }
 
-  if (!insp && !error)
-    return (
-      <div style={{ padding: 48, textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
+  if (!insp && !error) return <div style={{ padding: 48, textAlign: 'center' }}><Spin size="large" /></div>;
   if (!insp) return <Alert type="error" showIcon message={error || 'No se pudo cargar'} />;
 
   const items = insp.items ?? [];
@@ -50,12 +45,8 @@ export function DetalleInspeccion() {
     <div>
       <div className="page-header">
         <div>
-          <Title level={2} style={{ marginBottom: 4 }}>
-            Detalle de inspecciÃ³n
-          </Title>
-          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            {insp.lista ?? ''} Â· {insp.sede ?? `Sede ${insp.sede_id}`}
-          </Paragraph>
+          <Title level={2} style={{ marginBottom: 4 }}>Detalle de inspección</Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>{insp.lista ?? ''} · {insp.sede ?? `Sede ${insp.sede_id}`}</Paragraph>
         </div>
         <Space wrap>
           <Tag color={insp.estado === 'finalizada' ? 'success' : insp.estado === 'anulada' ? 'error' : 'processing'}>{insp.estado}</Tag>
@@ -67,20 +58,10 @@ export function DetalleInspeccion() {
 
       <Card style={{ marginBottom: 16 }}>
         <Space direction="vertical" size={4}>
-          <Text>
-            <Text strong>Fecha:</Text> {insp.fecha}
-          </Text>
-          <Text>
-            <Text strong>Responsable:</Text> {insp.responsable ?? ''}
-          </Text>
-          <Text type="secondary">
-            Inicio {insp.inicio_at} Â· Fin {insp.fin_at ?? 'â€”'}
-          </Text>
-          {insp.firma_nombre && (
-            <Text>
-              <Text strong>Firma/responsable:</Text> {insp.firma_nombre}
-            </Text>
-          )}
+          <Text><Text strong>Fecha:</Text> {insp.fecha}</Text>
+          <Text><Text strong>Responsable:</Text> {insp.responsable ?? ''}</Text>
+          <Text type="secondary">Inicio {insp.inicio_at} · Fin {insp.fin_at ?? '—'}</Text>
+          {insp.firma_nombre && <Text><Text strong>Firma/responsable:</Text> {insp.firma_nombre}</Text>}
           {insp.confirmacion ? <Text type="secondary">Recorrido confirmado.</Text> : null}
           {insp.anulada_motivo && <Alert type="warning" showIcon message={`Anulada: ${insp.anulada_motivo}`} />}
         </Space>
@@ -94,16 +75,8 @@ export function DetalleInspeccion() {
               {it.critico ? ' · Crítico' : ''}
             </Text>
             <Paragraph style={{ margin: '6px 0 4px' }}>{it.texto}</Paragraph>
-            {it.horario && (
-              <Text type="secondary" style={{ display: 'block' }}>
-                <Text strong>Horario:</Text> {it.horario}
-              </Text>
-            )}
-            {it.descripcion && (
-              <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 8, whiteSpace: 'pre-wrap' }}>
-                {it.descripcion}
-              </Paragraph>
-            )}
+            {it.horario && <Text type="secondary" style={{ display: 'block' }}><Text strong>Horario:</Text> {it.horario}</Text>}
+            {it.descripcion && <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 8, whiteSpace: 'pre-wrap' }}>{it.descripcion}</Paragraph>}
             <Space wrap size={[6, 6]}>
               <Tag color={it.resultado === 'C' ? 'success' : it.resultado === 'NC' ? 'error' : 'default'}>
                 {it.resultado === 'C' ? '✔ Cumple' : it.resultado === 'NC' ? '✘ No cumple' : '— N/A'}
@@ -117,28 +90,14 @@ export function DetalleInspeccion() {
             )}
             {(it.accion_tomada || it.responsable_area || it.area_oficina) && (
               <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 0 }}>
-                {it.accion_tomada && (
-                  <>
-                    <Text strong>AcciÃ³n:</Text> {etiquetaAccion(it.accion_tomada)} Â·{' '}
-                  </>
-                )}
-                {it.area_oficina && (
-                  <>
-                    <Text strong>Ãrea/oficina:</Text> {it.area_oficina} Â·{' '}
-                  </>
-                )}
-                {it.responsable_area && (
-                  <>
-                    <Text strong>Responsable Ã¡rea:</Text> {it.responsable_area}
-                  </>
-                )}
+                {it.accion_tomada && <><Text strong>Acción:</Text> {etiquetaAccion(it.accion_tomada)} · </>}
+                {it.area_oficina && <><Text strong>Área/oficina:</Text> {it.area_oficina} · </>}
+                {it.responsable_area && <><Text strong>Responsable área:</Text> {it.responsable_area}</>}
               </Paragraph>
             )}
             {it.evidencias.length > 0 && (
               <div className="galeria-evidencias">
-                {it.evidencias.map((e) => (
-                  <EvidenciaImg key={e} id={e} />
-                ))}
+                {it.evidencias.map((e) => <EvidenciaImg key={e} id={e} />)}
               </div>
             )}
           </Card>
@@ -148,36 +107,18 @@ export function DetalleInspeccion() {
       {esSupervisor && insp.estado === 'finalizada' && (
         <Card title="Anular chequeo" style={{ marginTop: 16 }}>
           <Text strong>Motivo (obligatorio)</Text>
-          <Input.TextArea
-            id="motivo"
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            maxLength={255}
-            rows={3}
-            style={{ marginTop: 8 }}
-          />
-          <Button danger style={{ marginTop: 12 }} onClick={anular}>
-            Anular
-          </Button>
+          <Input.TextArea id="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={255} rows={3} style={{ marginTop: 8 }} />
+          <Button danger style={{ marginTop: 12 }} onClick={anular}>Anular</Button>
         </Card>
       )}
 
       <div style={{ marginTop: 16 }}>
-        <Link to="/">
-          <Button icon={<ArrowLeftOutlined />}>Volver</Button>
-        </Link>
+        <Link to="/"><Button icon={<ArrowLeftOutlined />}>Volver</Button></Link>
       </div>
     </div>
   );
 }
 
 function etiquetaAccion(a: string) {
-  return (
-    (
-      { apague: 'ApaguÃ©', desconecte: 'DesconectÃ©', cerre: 'CerrÃ©', reporte: 'ReportÃ©', no_aplica: 'No aplica' } as Record<
-        string,
-        string
-      >
-    )[a] ?? a
-  );
+  return ({ apague: 'Apagué', desconecte: 'Desconecté', cerre: 'Cerré', reporte: 'Reporté', no_aplica: 'No aplica' } as Record<string, string>)[a] ?? a;
 }

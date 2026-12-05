@@ -52,7 +52,7 @@ export function DetalleNC() {
       setAccion('');
       await cargar();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo crear la acciÃ³n');
+      setError(e instanceof ApiError ? e.message : 'No se pudo crear la acción');
     } finally {
       setBusy(false);
     }
@@ -98,19 +98,20 @@ export function DetalleNC() {
     );
   if (!nc) return <Alert type="error" showIcon message={error || 'No se pudo cargar'} />;
 
+  const ncAny = nc as any;
   return (
     <div>
       <div className="page-header">
         <div>
           <Title level={2} style={{ marginBottom: 4 }}>
-            No conformidad Â· Plan de acciÃ³n
+            No conformidad · Plan de acción
           </Title>
           <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            {nc.area} Â· {nc.sede}
+            {nc.area} · {nc.sede}
           </Paragraph>
         </div>
         <Space wrap>
-          {nc.critica ? <Tag color="error">CrÃ­tica</Tag> : <Tag>No crÃ­tica</Tag>}
+          {nc.critica ? <Tag color="error">Crítica</Tag> : <Tag>No crítica</Tag>}
           <Tag color={nc.estado === 'cerrada' ? 'success' : nc.estado === 'en_ejecucion' ? 'processing' : 'warning'}>{nc.estado}</Tag>
         </Space>
       </div>
@@ -121,10 +122,17 @@ export function DetalleNC() {
         <Paragraph style={{ fontSize: 15 }}>{nc.texto}</Paragraph>
         {nc.observacion && (
           <Paragraph type="secondary">
-            <Text strong>ObservaciÃ³n:</Text> {nc.observacion}
+            <Text strong>Observación:</Text> {nc.observacion}
           </Paragraph>
         )}
-        <Text type="secondary">{nc.evidencias_origen.length} foto(s) de origen</Text>
+        {(ncAny.accion_tomada || ncAny.area_oficina || ncAny.responsable_area) && (
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            {ncAny.accion_tomada && <><Text strong>Acción tomada:</Text> {{ apague: 'Apagué', desconecte: 'Desconecté', cerre: 'Cerré', reporte: 'Reporté', no_aplica: 'No aplica' }[ncAny.accion_tomada as string] ?? ncAny.accion_tomada} · </>}
+            {ncAny.area_oficina && <><Text strong>Área/oficina:</Text> {ncAny.area_oficina} · </>}
+            {ncAny.responsable_area && <><Text strong>Responsable área:</Text> {ncAny.responsable_area}</>}
+          </Paragraph>
+        )}
+        <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>{nc.evidencias_origen.length} foto(s) de origen</Text>
         {nc.evidencias_origen.length > 0 && (
           <div className="galeria-evidencias">
             {nc.evidencias_origen.map((e) => (
@@ -156,10 +164,10 @@ export function DetalleNC() {
                   <Text strong>{a.accion}</Text>
                 </Paragraph>
                 <Text type="secondary" style={{ display: 'block' }}>
-                  Causa raÃ­z: {a.causa_raiz}
+                  Causa raíz: {a.causa_raiz}
                 </Text>
                 <Text type="secondary" style={{ display: 'block' }}>
-                  Responsable: {a.responsable} Â· LÃ­mite: {a.fecha_limite}
+                  Responsable: {a.responsable} · Límite: {a.fecha_limite}
                 </Text>
                 <Text type="secondary" style={{ display: 'block' }}>
                   {a.evidencias.length} evidencia(s) de cierre
@@ -173,13 +181,13 @@ export function DetalleNC() {
                 )}
                 {a.verificacion_eficacia && (
                   <Paragraph style={{ marginTop: 8, marginBottom: 0 }}>
-                    <Text strong>VerificaciÃ³n:</Text> {a.verificacion_eficacia}
+                    <Text strong>Verificación:</Text> {a.verificacion_eficacia}
                   </Paragraph>
                 )}
 
                 {esResponsable && a.estado !== 'verificada' && nc.estado !== 'cerrada' && (
                   <Space wrap style={{ marginTop: 12 }}>
-                    {a.estado === 'abierta' && <Button onClick={() => cambiarEstado(a.id, 'en_ejecucion')}>En ejecuciÃ³n</Button>}
+                    {a.estado === 'abierta' && <Button onClick={() => cambiarEstado(a.id, 'en_ejecucion')}>En ejecución</Button>}
                     {(a.estado === 'abierta' || a.estado === 'en_ejecucion') && (
                       <>
                         <input
@@ -212,7 +220,7 @@ export function DetalleNC() {
                       value={verif[a.id] ?? ''}
                       onChange={(e) => setVerif({ ...verif, [a.id]: e.target.value })}
                       style={{ marginTop: 6, marginBottom: 8 }}
-                      placeholder="Describe la verificaciÃ³n de eficacia"
+                      placeholder="Describe la verificación de eficacia"
                     />
                     <Button type="primary" disabled={(verif[a.id] ?? '').trim().length < 5} onClick={() => verificar(a.id)}>
                       Verificar
@@ -226,7 +234,7 @@ export function DetalleNC() {
       )}
 
       {esSupervisor && nc.estado !== 'cerrada' && (
-        <Card title="Nueva acciÃ³n" style={{ marginTop: 16 }}>
+        <Card title="Nueva acción" style={{ marginTop: 16 }}>
           <div className="grid cols-2">
             <div>
               <Text strong>Tipo</Text>
@@ -252,15 +260,15 @@ export function DetalleNC() {
             </div>
           </div>
           <div style={{ marginTop: 14 }}>
-            <Text strong>Causa raÃ­z</Text>
+            <Text strong>Causa raíz</Text>
             <Input.TextArea value={causa} onChange={(e) => setCausa(e.target.value)} rows={3} style={{ marginTop: 6 }} />
           </div>
           <div style={{ marginTop: 14 }}>
-            <Text strong>AcciÃ³n</Text>
+            <Text strong>Acción</Text>
             <Input.TextArea value={accion} onChange={(e) => setAccion(e.target.value)} rows={3} style={{ marginTop: 6 }} />
           </div>
           <div style={{ marginTop: 14, maxWidth: 260 }}>
-            <Text strong>Fecha lÃ­mite</Text>
+            <Text strong>Fecha límite</Text>
             <Input type="date" value={limite} onChange={(e) => setLimite(e.target.value)} style={{ marginTop: 6 }} />
           </div>
           <Button
@@ -270,7 +278,7 @@ export function DetalleNC() {
             disabled={causa.trim().length < 3 || accion.trim().length < 3 || !responsable}
             onClick={crearAccion}
           >
-            Crear acciÃ³n
+            Crear acción
           </Button>
         </Card>
       )}
