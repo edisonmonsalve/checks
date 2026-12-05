@@ -71,7 +71,8 @@ export function Login() {
         </Form>
 
         <Typography.Paragraph type="secondary" style={{ marginTop: 20, marginBottom: 0, textAlign: 'center', fontSize: 13 }}>
-          Acceso para personal autorizado de DISCOL.
+          Acceso para personal autorizado de DISCOL. La información y evidencias se tratan conforme a la política interna y la Ley 1581 de
+          protección de datos.
         </Typography.Paragraph>
       </Card>
     </div>
