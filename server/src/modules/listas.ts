@@ -16,9 +16,20 @@ export type Item = z.infer<typeof ItemSchema>;
 
 /** Publica una versión nueva y deja las anteriores como no vigentes. */
 export async function crearVersion(cx: any, listaId: number, userId: number, items: Item[]) {
-  const [{ v }] = await q<{ v: number }>('SELECT COALESCE(MAX(version), 0) + 1 AS v FROM lista_versiones WHERE lista_id = ?', [listaId], cx);
+  // Bloquea la lista para que dos publicaciones concurrentes no calculen la misma versión.
+  const [lista] = await q('SELECT id FROM listas WHERE id = ? FOR UPDATE', [listaId], cx);
+  if (!lista) throw new HttpError(404, 'Lista no encontrada');
+  const [{ v }] = await q<{ v: number }>(
+    'SELECT COALESCE(MAX(version), 0) + 1 AS v FROM lista_versiones WHERE lista_id = ?',
+    [listaId],
+    cx,
+  );
   await run('UPDATE lista_versiones SET vigente = 0 WHERE lista_id = ?', [listaId], cx);
-  const ver = await run('INSERT INTO lista_versiones (lista_id, version, vigente, publicada_por) VALUES (?,?,1,?)', [listaId, v, userId], cx);
+  const ver = await run(
+    'INSERT INTO lista_versiones (lista_id, version, vigente, publicada_por) VALUES (?,?,1,?)',
+    [listaId, v, userId],
+    cx,
+  );
   await log(cx, userId, 'lista_version', ver.insertId, 'publicar', { lista_id: listaId, version: v });
   let orden = 0;
   for (const it of items) {
@@ -48,7 +59,9 @@ r.get('/:id/vigente', async (req, res) => {
   const lid = id(req.params.id);
   const [ver] = await q('SELECT id, version FROM lista_versiones WHERE lista_id = ? AND vigente = 1', [lid]);
   if (!ver) throw new HttpError(404, 'La lista no tiene versión vigente');
-  const items = await q('SELECT id, area, texto, critico, foto_requerida, orden FROM lista_items WHERE version_id = ? ORDER BY orden, id', [ver.id]);
+  const items = await q('SELECT id, area, texto, critico, foto_requerida, orden FROM lista_items WHERE version_id = ? ORDER BY orden, id', [
+    ver.id,
+  ]);
   res.json({ lista_id: lid, version_id: ver.id, version: ver.version, items });
 });
 
@@ -58,6 +71,7 @@ r.post('/', requireRole('admin'), async (req, res) => {
     .parse(req.body);
   const out = await tx(async (cx) => {
     const l = await run('INSERT INTO listas (nombre, descripcion) VALUES (?,?)', [b.nombre, b.descripcion ?? null], cx);
+    await log(cx, me(req).id, 'lista', l.insertId, 'crear', { nombre: b.nombre });
     return { id: l.insertId, ...(await crearVersion(cx, l.insertId, me(req).id, b.items)) };
   });
   res.status(201).json(out);
@@ -73,7 +87,13 @@ r.post('/:id/versiones', requireRole('admin'), async (req, res) => {
 
 // Editar / desactivar una lista (admin).
 r.patch('/:id', requireRole('admin'), async (req, res) => {
-  const b = z.object({ nombre: z.string().trim().min(2).max(120).optional(), descripcion: z.string().max(255).nullable().optional(), activa: z.boolean().optional() }).parse(req.body);
+  const b = z
+    .object({
+      nombre: z.string().trim().min(2).max(120).optional(),
+      descripcion: z.string().max(255).nullable().optional(),
+      activa: z.boolean().optional(),
+    })
+    .parse(req.body);
   const lid = id(req.params.id);
   await tx(async (cx) => {
     const [l] = await q('SELECT id FROM listas WHERE id = ?', [lid], cx);

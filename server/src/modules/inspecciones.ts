@@ -8,9 +8,18 @@ const r = Router();
 r.use(auth);
 
 async function cargar(inspId: number, u: AuthUser, cx?: any) {
-  const [i] = await q('SELECT * FROM inspecciones WHERE id = ?', [inspId], cx);
+  const [i] = await q(
+    `SELECT i.*, s.nombre AS sede, l.nombre AS lista, u.nombre AS responsable
+       FROM inspecciones i
+       JOIN sedes s ON s.id = i.sede_id
+       JOIN listas l ON l.id = i.lista_id
+       JOIN users u ON u.id = i.responsable_id
+      WHERE i.id = ?`,
+    [inspId],
+    cx,
+  );
   if (!i) throw new HttpError(404, 'Inspección no encontrada');
-  if (u.rol === 'operador' && i.responsable_id !== u.id) throw new HttpError(403, 'Sin permiso');
+  if (u.rol === 'operador' && i.responsable_id !== u.id) throw new HttpError(404, 'Inspección no encontrada');
   if (u.rol === 'supervisor') await assertSede(u, i.sede_id);
   return i;
 }
@@ -22,6 +31,10 @@ r.post('/', async (req, res) => {
   const b = z.object({ sede_id: z.number().int().positive(), lista_id: z.number().int().positive() }).parse(req.body);
   const u = me(req);
   await assertSede(u, b.sede_id);
+  const [sede] = await q('SELECT id FROM sedes WHERE id = ? AND activa = 1', [b.sede_id]);
+  if (!sede) throw new HttpError(404, 'Sede no encontrada o inactiva');
+  const [lista] = await q('SELECT id FROM listas WHERE id = ? AND activa = 1', [b.lista_id]);
+  if (!lista) throw new HttpError(404, 'Lista no encontrada o inactiva');
   const [ya] = await q<{ id: number; estado: string }>(
     `SELECT id, estado FROM inspecciones WHERE sede_id = ? AND lista_id = ? AND responsable_id = ? AND fecha = CURDATE()`,
     [b.sede_id, b.lista_id, u.id],
@@ -64,14 +77,38 @@ r.get('/', async (req, res) => {
   const u = me(req);
   const where: string[] = [];
   const p: any[] = [];
-  if (u.rol === 'operador') (where.push('i.responsable_id = ?'), p.push(u.id));
-  if (u.rol === 'supervisor') (where.push('i.sede_id IN (?)'), p.push(inList((await sedesDe(u)) ?? [])));
-  if (f.sede_id) (where.push('i.sede_id = ?'), p.push(f.sede_id));
-  if (f.lista_id) (where.push('i.lista_id = ?'), p.push(f.lista_id));
-  if (f.responsable_id && u.rol !== 'operador') (where.push('i.responsable_id = ?'), p.push(f.responsable_id));
-  if (f.estado) (where.push('i.estado = ?'), p.push(f.estado));
-  if (f.desde) (where.push('i.fecha >= ?'), p.push(f.desde));
-  if (f.hasta) (where.push('i.fecha <= ?'), p.push(f.hasta));
+  if (u.rol === 'operador') {
+    where.push('i.responsable_id = ?');
+    p.push(u.id);
+  }
+  if (u.rol === 'supervisor') {
+    where.push('i.sede_id IN (?)');
+    p.push(inList((await sedesDe(u)) ?? []));
+  }
+  if (f.sede_id) {
+    where.push('i.sede_id = ?');
+    p.push(f.sede_id);
+  }
+  if (f.lista_id) {
+    where.push('i.lista_id = ?');
+    p.push(f.lista_id);
+  }
+  if (f.responsable_id && u.rol !== 'operador') {
+    where.push('i.responsable_id = ?');
+    p.push(f.responsable_id);
+  }
+  if (f.estado) {
+    where.push('i.estado = ?');
+    p.push(f.estado);
+  }
+  if (f.desde) {
+    where.push('i.fecha >= ?');
+    p.push(f.desde);
+  }
+  if (f.hasta) {
+    where.push('i.fecha <= ?');
+    p.push(f.hasta);
+  }
   const rows = await q(
     `SELECT i.id, i.fecha, i.estado, i.cumplimiento_pct, s.nombre AS sede, l.nombre AS lista, u.nombre AS responsable,
             (SELECT COUNT(*) FROM respuestas r WHERE r.inspeccion_id = i.id AND r.resultado = 'NC') AS no_conformidades
@@ -98,7 +135,10 @@ r.get('/:id', async (req, res) => {
     'SELECT e.id, e.respuesta_id FROM evidencias e JOIN respuestas r ON r.id = e.respuesta_id WHERE r.inspeccion_id = ?',
     [i.id],
   );
-  res.json({ ...i, items: items.map((it) => ({ ...it, evidencias: ev.filter((e) => e.respuesta_id === it.respuesta_id).map((e) => e.id) })) });
+  res.json({
+    ...i,
+    items: items.map((it) => ({ ...it, evidencias: ev.filter((e) => e.respuesta_id === it.respuesta_id).map((e) => e.id) })),
+  });
 });
 
 r.put('/:id/respuestas/:itemId', async (req, res) => {
@@ -145,8 +185,16 @@ r.post('/:id/finalizar', async (req, res) => {
     const pct = calcularCumplimiento(cumplen, nc.length);
     await run("UPDATE inspecciones SET estado = 'finalizada', fin_at = NOW(), cumplimiento_pct = ? WHERE id = ?", [pct, i.id], cx);
     for (const x of nc) {
-      const ncIns = await run('INSERT INTO no_conformidades (respuesta_id, sede_id, critica) VALUES (?,?,?)', [x.respuesta_id, i.sede_id, x.critico], cx);
-      await log(cx, u.id, 'no_conformidad', ncIns.insertId, 'crear', { inspeccion_id: i.id, respuesta_id: x.respuesta_id, critica: !!x.critico });
+      const ncIns = await run(
+        'INSERT INTO no_conformidades (respuesta_id, sede_id, critica) VALUES (?,?,?)',
+        [x.respuesta_id, i.sede_id, x.critico],
+        cx,
+      );
+      await log(cx, u.id, 'no_conformidad', ncIns.insertId, 'crear', {
+        inspeccion_id: i.id,
+        respuesta_id: x.respuesta_id,
+        critica: !!x.critico,
+      });
     }
     await log(cx, u.id, 'inspeccion', i.id, 'finalizar', { pct, no_conformidades: nc.length });
     return { cumplimiento_pct: pct, no_conformidades: nc.length };

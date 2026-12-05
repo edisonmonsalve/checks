@@ -42,14 +42,25 @@ r.get('/no-conformidades', async (req, res) => {
       sede_id: z.coerce.number().int().optional(),
       critica: z.enum(['0', '1']).optional(),
       vencidas: z.enum(['0', '1']).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+      page: z.coerce.number().int().min(1).default(1),
     })
     .parse(req.query);
   const a = await alcance(me(req));
   const where = [a.sql];
   const p = [...a.params];
-  if (f.estado) (where.push('n.estado = ?'), p.push(f.estado));
-  if (f.sede_id) (where.push('n.sede_id = ?'), p.push(f.sede_id));
-  if (f.critica) (where.push('n.critica = ?'), p.push(Number(f.critica)));
+  if (f.estado) {
+    where.push('n.estado = ?');
+    p.push(f.estado);
+  }
+  if (f.sede_id) {
+    where.push('n.sede_id = ?');
+    p.push(f.sede_id);
+  }
+  if (f.critica) {
+    where.push('n.critica = ?');
+    p.push(Number(f.critica));
+  }
   if (f.vencidas === '1') where.push(`n.estado <> 'cerrada' AND ${VENCIDA}`);
   res.json(
     await q(
@@ -57,8 +68,8 @@ r.get('/no-conformidades', async (req, res) => {
               (${VENCIDA}) AS vencida,
               (SELECT u.nombre FROM acpm a JOIN users u ON u.id = a.responsable_id WHERE a.nc_id = n.id ORDER BY a.id DESC LIMIT 1) AS responsable,
               (SELECT a.fecha_limite FROM acpm a WHERE a.nc_id = n.id ORDER BY a.id DESC LIMIT 1) AS fecha_limite
-         ${FROM} WHERE ${where.join(' AND ')} ORDER BY vencida DESC, n.critica DESC, n.id DESC`,
-      p,
+         ${FROM} WHERE ${where.join(' AND ')} ORDER BY vencida DESC, n.critica DESC, n.id DESC LIMIT ? OFFSET ?`,
+      [...p, f.limit, (f.page - 1) * f.limit],
     ),
   );
 });
@@ -78,7 +89,11 @@ r.get('/no-conformidades/:id', async (req, res) => {
   );
   const origen = await q('SELECT id FROM evidencias WHERE respuesta_id = ?', [n.respuesta_id]);
   const cierre = await q('SELECT id, acpm_id FROM evidencias WHERE acpm_id IN (?)', [inList(acciones.map((x) => x.id))]);
-  res.json({ ...n, evidencias_origen: origen.map((e) => e.id), acciones: acciones.map((x) => ({ ...x, evidencias: cierre.filter((e) => e.acpm_id === x.id).map((e) => e.id) })) });
+  res.json({
+    ...n,
+    evidencias_origen: origen.map((e) => e.id),
+    acciones: acciones.map((x) => ({ ...x, evidencias: cierre.filter((e) => e.acpm_id === x.id).map((e) => e.id) })),
+  });
 });
 
 r.post('/no-conformidades/:id/acpm', requireRole('supervisor', 'admin'), async (req, res) => {
@@ -157,7 +172,10 @@ r.patch('/acpm/:id', async (req, res) => {
 r.post('/acpm/:id/evidencias', subirUna, async (req, res) => {
   const u = me(req);
   const a = await cargarAcpm(id(req.params.id), u);
+  // RF-34: solo el responsable ejecuta y adjunta la evidencia de lo hecho.
+  if (a.responsable_id !== u.id) throw new HttpError(403, 'Solo el responsable de la acción puede adjuntar evidencia');
   if (a.estado === 'verificada') throw new HttpError(409, 'La acción ya fue verificada');
+  if (a.nc_estado === 'cerrada' || a.inspeccion_estado === 'anulada') throw new HttpError(409, 'La no conformidad ya está cerrada');
   res.status(201).json({ id: await guardarArchivo(req.file, u.id, a.sede_id, { acpmId: a.id }) });
 });
 

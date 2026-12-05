@@ -22,8 +22,21 @@ const login = async (email, password) => (await api('POST', '/auth/login', null,
 const sufijo = Date.now().toString(36);
 const admin = await login(ADMIN, PASS);
 const [sede] = (await api('GET', '/sedes', admin)).data;
-const sup = await api('POST', '/usuarios', admin, { nombre: 'Diana Castro', email: `diana.${sufijo}@discol.com`, password: 'Clave-segura-1', rol: 'supervisor', sedes: [sede.id] });
-const op = await api('POST', '/usuarios', admin, { nombre: 'Carlos Rojas', email: `carlos.${sufijo}@discol.com`, password: 'Clave-segura-1', rol: 'operador', cargo: 'aseo', sedes: [sede.id] });
+const sup = await api('POST', '/usuarios', admin, {
+  nombre: 'Diana Castro',
+  email: `diana.${sufijo}@discol.com`,
+  password: 'Clave-segura-1',
+  rol: 'supervisor',
+  sedes: [sede.id],
+});
+const op = await api('POST', '/usuarios', admin, {
+  nombre: 'Carlos Rojas',
+  email: `carlos.${sufijo}@discol.com`,
+  password: 'Clave-segura-1',
+  rol: 'operador',
+  cargo: 'aseo',
+  sedes: [sede.id],
+});
 ok('admin crea supervisor y operador', sup.status === 201 && op.status === 201, JSON.stringify([sup.data, op.data]));
 const tSup = await login(`diana.${sufijo}@discol.com`, 'Clave-segura-1');
 const tOp = await login(`carlos.${sufijo}@discol.com`, 'Clave-segura-1');
@@ -43,9 +56,14 @@ ok('la inspección trae 15 ítems', det.items.length === 15, String(det.items.le
 ok('finalizar sin responder → 422', (await api('POST', `/inspecciones/${insp}/finalizar`, tOp)).status === 422);
 
 let nc;
-for (const [i, it] of det.items.entries()) {
+for (const it of det.items) {
   const esNC = it.texto.startsWith('Sillas') && it.area === 'Piso 2';
-  const r = await api('PUT', `/inspecciones/${insp}/respuestas/${it.item_id}`, tOp, esNC ? { resultado: 'NC', observacion: 'Silla pegada a la pared; hay roce en la pintura.' } : { resultado: 'C' });
+  const r = await api(
+    'PUT',
+    `/inspecciones/${insp}/respuestas/${it.item_id}`,
+    tOp,
+    esNC ? { resultado: 'NC', observacion: 'Silla pegada a la pared; hay roce en la pintura.' } : { resultado: 'C' },
+  );
   if (esNC) nc = r.data.respuesta_id;
 }
 ok('finalizar NC sin foto → 422', (await api('POST', `/inspecciones/${insp}/finalizar`, tOp)).status === 422);
@@ -58,8 +76,15 @@ malo.append('archivo', new Blob([Buffer.from('no soy una imagen')], { type: 'ima
 ok('rechaza archivo que no es imagen', (await api('POST', `/respuestas/${nc}/evidencias`, tOp, null, malo)).status === 415);
 
 const fin = await api('POST', `/inspecciones/${insp}/finalizar`, tOp);
-ok('finaliza con 1 NC y 93.33 %', fin.status === 200 && fin.data.no_conformidades === 1 && fin.data.cumplimiento_pct === 93.33, JSON.stringify(fin.data));
-ok('no se puede editar después', (await api('PUT', `/inspecciones/${insp}/respuestas/${det.items[0].item_id}`, tOp, { resultado: 'NC', observacion: 'x' })).status === 409);
+ok(
+  'finaliza con 1 NC y 93.33 %',
+  fin.status === 200 && fin.data.no_conformidades === 1 && fin.data.cumplimiento_pct === 93.33,
+  JSON.stringify(fin.data),
+);
+ok(
+  'no se puede editar después',
+  (await api('PUT', `/inspecciones/${insp}/respuestas/${det.items[0].item_id}`, tOp, { resultado: 'NC', observacion: 'x' })).status === 409,
+);
 
 const res = (await api('GET', '/no-conformidades/resumen', tSup)).data;
 ok('resumen: 1 abierta', res.abiertas >= 1, JSON.stringify(res));
@@ -70,18 +95,37 @@ const ev = await api('GET', `/evidencias/${sub.data.id}`, tSup);
 ok('supervisor descarga la evidencia', ev.status === 200 && ev.data.byteLength === PNG.length);
 
 const opId = (await api('GET', '/auth/me', tOp)).data.id;
-const acp = await api('POST', `/no-conformidades/${ncId}/acpm`, tSup, { tipo: 'correctiva', causa_raiz: 'Muebles movidos al limpiar', accion: 'Separar sillas 5 cm de la pared', responsable_id: opId, fecha_limite: '2030-01-01' });
+const acp = await api('POST', `/no-conformidades/${ncId}/acpm`, tSup, {
+  tipo: 'correctiva',
+  causa_raiz: 'Muebles movidos al limpiar',
+  accion: 'Separar sillas 5 cm de la pared',
+  responsable_id: opId,
+  fecha_limite: '2030-01-01',
+});
 ok('supervisor crea ACPM', acp.status === 201, JSON.stringify(acp.data));
-ok('verificar antes de ejecutar → 409', (await api('POST', `/acpm/${acp.data.id}/verificar`, tSup, { verificacion_eficacia: 'Revisado en sitio' })).status === 409);
+ok(
+  'verificar antes de ejecutar → 409',
+  (await api('POST', `/acpm/${acp.data.id}/verificar`, tSup, { verificacion_eficacia: 'Revisado en sitio' })).status === 409,
+);
 ok('operador pasa la acción a en ejecución', (await api('PATCH', `/acpm/${acp.data.id}`, tOp, { estado: 'en_ejecucion' })).status === 200);
 ok('ejecutada sin evidencia → 422', (await api('PATCH', `/acpm/${acp.data.id}`, tOp, { estado: 'ejecutada' })).status === 422);
 const evAcp = new FormData();
 evAcp.append('archivo', new Blob([PNG], { type: 'image/png' }), 'cierre.png');
 ok('sube evidencia de la acción', (await api('POST', `/acpm/${acp.data.id}/evidencias`, tOp, null, evAcp)).status === 201);
 ok('operador la marca ejecutada', (await api('PATCH', `/acpm/${acp.data.id}`, tOp, { estado: 'ejecutada' })).status === 200);
-ok('un no-responsable no puede marcar ejecutada', (await api('PATCH', `/acpm/${acp.data.id}`, tSup, { estado: 'ejecutada' })).status >= 400);
-ok('operador no puede verificar', (await api('POST', `/acpm/${acp.data.id}/verificar`, tOp, { verificacion_eficacia: 'Yo mismo' })).status === 403);
-ok('supervisor verifica', (await api('POST', `/acpm/${acp.data.id}/verificar`, tSup, { verificacion_eficacia: 'Sillas separadas, pintura sin roce nuevo' })).status === 200);
+ok(
+  'un no-responsable no puede marcar ejecutada',
+  (await api('PATCH', `/acpm/${acp.data.id}`, tSup, { estado: 'ejecutada' })).status >= 400,
+);
+ok(
+  'operador no puede verificar',
+  (await api('POST', `/acpm/${acp.data.id}/verificar`, tOp, { verificacion_eficacia: 'Yo mismo' })).status === 403,
+);
+ok(
+  'supervisor verifica',
+  (await api('POST', `/acpm/${acp.data.id}/verificar`, tSup, { verificacion_eficacia: 'Sillas separadas, pintura sin roce nuevo' }))
+    .status === 200,
+);
 const det2 = (await api('GET', `/no-conformidades/${ncId}`, tSup)).data;
 ok('la NC queda cerrada', det2.estado === 'cerrada' && det2.acciones[0].estado === 'verificada', det2.estado);
 

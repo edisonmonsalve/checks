@@ -46,7 +46,12 @@ if (!email || !pass) throw new Error('Define ADMIN_EMAIL y ADMIN_PASSWORD en .en
 
 const [{ n: usuarios }] = await q('SELECT COUNT(*) AS n FROM users');
 if (!usuarios) {
-  await run('INSERT INTO users (nombre, email, password_hash, rol) VALUES (?,?,?,?)', ['Administrador', email, await bcrypt.hash(pass, 10), 'admin']);
+  await run('INSERT INTO users (nombre, email, password_hash, rol) VALUES (?,?,?,?)', [
+    'Administrador',
+    email,
+    await bcrypt.hash(pass, 10),
+    'admin',
+  ]);
   console.log('Usuario administrador creado:', email);
 }
 
@@ -54,7 +59,8 @@ const [{ n: sedes }] = await q('SELECT COUNT(*) AS n FROM sedes');
 if (!sedes) {
   const s = await run('INSERT INTO sedes (nombre) VALUES (?)', ['Sede Centro']);
   const nombres = ['Entrada de vehículos', ...pisos];
-  for (const [i, nombre] of nombres.entries()) await run('INSERT INTO sede_pisos (sede_id, nombre, orden) VALUES (?,?,?)', [s.insertId, nombre, i + 1]);
+  for (const [i, nombre] of nombres.entries())
+    await run('INSERT INTO sede_pisos (sede_id, nombre, orden) VALUES (?,?,?)', [s.insertId, nombre, i + 1]);
   console.log('Sede de ejemplo creada');
 }
 
@@ -62,7 +68,11 @@ const [{ n: listas }] = await q('SELECT COUNT(*) AS n FROM listas');
 if (!listas) {
   const [admin] = await q('SELECT id FROM users WHERE rol = ? ORDER BY id LIMIT 1', ['admin']);
   await tx(async (cx) => {
-    for (const [nombre, items] of [['Cierre general', general], ['Aseo por piso', aseo], ['Portería y cierre', porteria]] as const) {
+    for (const [nombre, items] of [
+      ['Cierre general', general],
+      ['Aseo por piso', aseo],
+      ['Portería y cierre', porteria],
+    ] as const) {
       const l = await run('INSERT INTO listas (nombre) VALUES (?)', [nombre], cx);
       await crearVersion(cx, l.insertId, admin.id, [...items]);
     }

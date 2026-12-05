@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { q, run } from '../db.js';
-import { assertSede, auth, id, inList, me, requireRole, sedesDe } from '../http.js';
+import { log, q, run, tx } from '../db.js';
+import { assertSede, auth, HttpError, id, inList, me, requireRole, sedesDe } from '../http.js';
 
 const r = Router();
 r.use(auth);
@@ -23,13 +23,19 @@ const sedeBody = z.object({ nombre: z.string().trim().min(2), direccion: z.strin
 
 r.post('/', requireRole('admin'), async (req, res) => {
   const b = sedeBody.parse(req.body);
-  const ins = await run('INSERT INTO sedes (nombre, direccion) VALUES (?,?)', [b.nombre, b.direccion ?? null]);
+  const ins = await tx(async (cx) => {
+    const out = await run('INSERT INTO sedes (nombre, direccion) VALUES (?,?)', [b.nombre, b.direccion ?? null], cx);
+    await log(cx, me(req).id, 'sede', out.insertId, 'crear', { nombre: b.nombre });
+    return out;
+  });
   res.status(201).json({ id: ins.insertId });
 });
 
 r.patch('/:id', requireRole('admin'), async (req, res) => {
   const b = sedeBody.partial().extend({ activa: z.boolean().optional() }).parse(req.body);
   const sid = id(req.params.id);
+  const [existe] = await q('SELECT id FROM sedes WHERE id = ?', [sid]);
+  if (!existe) throw new HttpError(404, 'Sede no encontrada');
   // nombre: solo si viene; direccion: editable y limpiable con null; activa: solo si viene.
   await run(
     `UPDATE sedes SET
@@ -39,6 +45,7 @@ r.patch('/:id', requireRole('admin'), async (req, res) => {
       WHERE id = ?`,
     [b.nombre ?? null, 'direccion' in b ? 1 : 0, b.direccion ?? null, b.activa === undefined ? null : b.activa ? 1 : 0, sid],
   );
+  await log(undefined, me(req).id, 'sede', sid, 'actualizar', b);
   res.json({ ok: true });
 });
 
@@ -50,23 +57,41 @@ r.get('/:id/pisos', async (req, res) => {
 
 r.post('/:id/pisos', requireRole('admin'), async (req, res) => {
   const b = z.object({ nombre: z.string().trim().min(1).max(60), orden: z.number().int().default(0) }).parse(req.body);
-  const ins = await run('INSERT INTO sede_pisos (sede_id, nombre, orden) VALUES (?,?,?)', [id(req.params.id), b.nombre, b.orden]);
+  const sid = id(req.params.id);
+  const [sede] = await q('SELECT id FROM sedes WHERE id = ?', [sid]);
+  if (!sede) throw new HttpError(404, 'Sede no encontrada');
+  const ins = await tx(async (cx) => {
+    const out = await run('INSERT INTO sede_pisos (sede_id, nombre, orden) VALUES (?,?,?)', [sid, b.nombre, b.orden], cx);
+    await log(cx, me(req).id, 'sede_piso', out.insertId, 'crear', { sede_id: sid, nombre: b.nombre, orden: b.orden });
+    return out;
+  });
   res.status(201).json({ id: ins.insertId });
 });
 
 // Editar piso: nombre y/u orden (RF-05).
 r.patch('/:id/pisos/:pid', requireRole('admin'), async (req, res) => {
   const b = z.object({ nombre: z.string().trim().min(1).max(60).optional(), orden: z.number().int().optional() }).parse(req.body);
-  await run(
-    `UPDATE sede_pisos SET nombre = COALESCE(?, nombre), orden = COALESCE(?, orden) WHERE id = ? AND sede_id = ?`,
-    [b.nombre ?? null, b.orden ?? null, id(req.params.pid), id(req.params.id)],
-  );
+  const sid = id(req.params.id);
+  const pid = id(req.params.pid);
+  const [existe] = await q('SELECT id FROM sede_pisos WHERE id = ? AND sede_id = ?', [pid, sid]);
+  if (!existe) throw new HttpError(404, 'Piso no encontrado');
+  await run(`UPDATE sede_pisos SET nombre = COALESCE(?, nombre), orden = COALESCE(?, orden) WHERE id = ? AND sede_id = ?`, [
+    b.nombre ?? null,
+    b.orden ?? null,
+    pid,
+    sid,
+  ]);
+  await log(undefined, me(req).id, 'sede_piso', pid, 'actualizar', { sede_id: sid, ...b });
   res.json({ ok: true });
 });
 
 // Eliminar piso.
 r.delete('/:id/pisos/:pid', requireRole('admin'), async (req, res) => {
-  await run('DELETE FROM sede_pisos WHERE id = ? AND sede_id = ?', [id(req.params.pid), id(req.params.id)]);
+  const sid = id(req.params.id);
+  const pid = id(req.params.pid);
+  const del = await run('DELETE FROM sede_pisos WHERE id = ? AND sede_id = ?', [pid, sid]);
+  if (!del.affectedRows) throw new HttpError(404, 'Piso no encontrado');
+  await log(undefined, me(req).id, 'sede_piso', pid, 'eliminar', { sede_id: sid });
   res.json({ ok: true });
 });
 

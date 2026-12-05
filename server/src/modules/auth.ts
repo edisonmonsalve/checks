@@ -1,39 +1,51 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { q } from '../db.js';
-import { auth, HttpError, me, signToken } from '../http.js';
+import { auth, HttpError, me, signToken, type Rol } from '../http.js';
 
 const r = Router();
 
-// Límite de intentos de ingreso (RNF-03): máx. INTENTOS fallos por correo+IP en VENTANA ms.
-const INTENTOS = 5;
+// RNF-03: límite de intentos de ingreso. Dos cubos:
+//  - IP+correo: 5 fallos (no cuenta los inicios correctos).
+//  - IP: evita credential stuffing rotando correos.
 const VENTANA = 15 * 60 * 1000;
-const intentos = new Map<string, { n: number; hasta: number }>();
+const MENSAJE_LIMITE = 'Demasiados intentos; intenta más tarde';
 
-function claveLogin(ip: string, email: string) {
-  return `${ip}|${email.toLowerCase()}`;
-}
-function verificarLimite(k: string) {
-  const a = intentos.get(k);
-  if (a && a.hasta > Date.now() && a.n >= INTENTOS) throw new HttpError(429, 'Demasiados intentos; intenta más tarde');
-}
-function fallo(k: string) {
-  const a = intentos.get(k);
-  if (a && a.hasta > Date.now()) a.n++;
-  else intentos.set(k, { n: 1, hasta: Date.now() + VENTANA });
-}
+const limitePorCuenta = rateLimit({
+  windowMs: VENTANA,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '0.0.0.0')}|${String((req.body as { email?: unknown })?.email ?? '').toLowerCase()}`,
+  handler: (_req, res) => {
+    res.status(429).json({ error: MENSAJE_LIMITE });
+  },
+});
 
-r.post('/login', async (req, res) => {
+const limitePorIp = rateLimit({
+  windowMs: VENTANA,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({ error: MENSAJE_LIMITE });
+  },
+});
+
+// Comparar siempre contra un hash evita distinguir por tiempo si el correo existe.
+const HASH_DUMMY = bcrypt.hashSync('usuario-inexistente', 10);
+
+r.post('/login', limitePorIp, limitePorCuenta, async (req, res) => {
   const { email, password } = z.object({ email: z.string().email(), password: z.string().min(1) }).parse(req.body);
-  const k = claveLogin(req.ip ?? '', email);
-  verificarLimite(k);
-  const [u] = await q('SELECT id, nombre, password_hash, rol, cargo FROM users WHERE email = ? AND activo = 1', [email]);
-  if (!u || !(await bcrypt.compare(password, u.password_hash))) {
-    fallo(k);
-    throw new HttpError(401, 'Credenciales inválidas');
-  }
-  intentos.delete(k);
+  const [u] = await q<{ id: number; nombre: string; password_hash: string; rol: Rol; cargo: string | null }>(
+    'SELECT id, nombre, password_hash, rol, cargo FROM users WHERE email = ? AND activo = 1',
+    [email],
+  );
+  const ok = await bcrypt.compare(password, u?.password_hash ?? HASH_DUMMY);
+  if (!u || !ok) throw new HttpError(401, 'Credenciales inválidas');
   res.json({
     token: signToken({ id: u.id, rol: u.rol, nombre: u.nombre }),
     usuario: { id: u.id, nombre: u.nombre, rol: u.rol, cargo: u.cargo },

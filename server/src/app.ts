@@ -1,4 +1,7 @@
 import express from 'express';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import env from './config.js';
 import { errorHandler, HttpError } from './http.js';
 import authRouter from './modules/auth.js';
 import usuarios from './modules/usuarios.js';
@@ -10,17 +13,55 @@ import noConformidades from './modules/noconformidades.js';
 import reportes from './modules/reportes.js';
 
 export const app = express();
-app.use(express.json({ limit: '1mb' }));
 
-// CORS para el frontend (client/). Origen configurable; por defecto permisivo en desarrollo.
-const CORS_ORIGIN = process.env.CORS_ORIGIN ?? '*';
+// Cabeceras de seguridad y ocultar la tecnología del servidor.
+app.disable('x-powered-by');
+app.set('trust proxy', env.TRUST_PROXY);
+app.use(
+  helmet({
+    // La API sirve JSON e imágenes; el frontend se sirve aparte.
+    crossOriginResourcePolicy: { policy: 'same-site' },
+  }),
+);
+
+// CORS con allowlist configurable. En producción CORS_ORIGIN no puede ser "*" (config.ts).
+const ORIGENES = env.CORS_ORIGIN.split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', CORS_ORIGIN);
-  res.header('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-  res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-  if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
+  const origin = req.headers.origin;
+  const permiteTodos = ORIGENES.includes('*');
+  const permitido = !origin || permiteTodos || ORIGENES.includes(origin);
+  if (origin && permitido) {
+    res.header('Access-Control-Allow-Origin', permiteTodos ? '*' : origin);
+    res.header('Vary', 'Origin');
+    res.header('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.header('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(permitido ? 204 : 403);
+    return;
+  }
   next();
 });
+
+app.use(express.json({ limit: '1mb', strict: true }));
+
+// Límite general por IP para contener scraping y abuso (el login tiene el suyo).
+app.use(
+  '/api',
+  rateLimit({
+    windowMs: 60_000,
+    limit: 120,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip: (req) => req.path === '/health',
+    handler: (_req, res) => {
+      res.status(429).json({ error: 'Demasiadas peticiones; intenta más tarde' });
+    },
+  }),
+);
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });

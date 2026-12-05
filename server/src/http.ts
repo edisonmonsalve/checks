@@ -28,19 +28,21 @@ export class HttpError extends Error {
   }
 }
 
-export const signToken = (u: AuthUser) => jwt.sign(u, env.JWT_SECRET, { expiresIn: '12h' });
+export const signToken = (u: AuthUser) => jwt.sign(u, env.JWT_SECRET, { expiresIn: '12h', algorithm: 'HS256' });
 
 export async function auth(req: Request, _res: Response, next: NextFunction) {
   const h = req.headers.authorization;
   if (!h?.startsWith('Bearer ')) throw new HttpError(401, 'No autenticado');
   let p: AuthUser;
   try {
-    p = jwt.verify(h.slice(7), env.JWT_SECRET) as unknown as AuthUser;
+    p = jwt.verify(h.slice(7), env.JWT_SECRET, { algorithms: ['HS256'] }) as unknown as AuthUser;
   } catch {
     throw new HttpError(401, 'Sesión inválida o vencida');
   }
   // Revalida contra la base: usuario activo, rol vigente y nombre actual (la sesión no sobrevive a una desactivación).
-  const [u] = await q<{ id: number; rol: Rol; nombre: string; activo: number }>('SELECT id, rol, nombre, activo FROM users WHERE id = ?', [p.id]);
+  const [u] = await q<{ id: number; rol: Rol; nombre: string; activo: number }>('SELECT id, rol, nombre, activo FROM users WHERE id = ?', [
+    p.id,
+  ]);
   if (!u || !u.activo) throw new HttpError(401, 'Sesión inválida o vencida');
   req.user = { id: u.id, rol: u.rol, nombre: u.nombre };
   next();
@@ -81,10 +83,18 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
     res.status(422).json({ error: 'Datos inválidos', detalles: err.issues });
   } else if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.message });
+  } else if (err?.type === 'entity.parse.failed' || (err instanceof SyntaxError && 'body' in err)) {
+    res.status(400).json({ error: 'JSON inválido' });
+  } else if (err?.type === 'entity.too.large') {
+    res.status(413).json({ error: 'Cuerpo de la petición demasiado grande' });
   } else if (err?.code === 'LIMIT_FILE_SIZE') {
     res.status(413).json({ error: 'La imagen supera los 5 MB' });
+  } else if (err?.name === 'MulterError' || String(err?.code ?? '').startsWith('LIMIT_')) {
+    res.status(400).json({ error: 'Archivo inválido' });
   } else if (err?.code === 'ER_DUP_ENTRY') {
     res.status(409).json({ error: 'Ya existe un registro igual' });
+  } else if (err?.code === 'ER_NO_REFERENCED_ROW_2' || err?.code === 'ER_ROW_IS_REFERENCED_2') {
+    res.status(409).json({ error: 'Referencia inválida o recurso en uso' });
   } else {
     console.error(err);
     res.status(500).json({ error: 'Error interno' });

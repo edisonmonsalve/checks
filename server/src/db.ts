@@ -49,7 +49,7 @@ export async function tx<T>(fn: (cx: mysql.PoolConnection) => Promise<T>): Promi
   }
 }
 
-export async function log(cx: Cx, userId: number, entidad: string, entidadId: number, accion: string, detalle?: unknown) {
+export async function log(cx: Cx | undefined, userId: number, entidad: string, entidadId: number, accion: string, detalle?: unknown) {
   await run(
     'INSERT INTO auditoria_log (user_id, entidad, entidad_id, accion, detalle) VALUES (?,?,?,?,?)',
     [userId, entidad, entidadId, accion, detalle ? JSON.stringify(detalle) : null],

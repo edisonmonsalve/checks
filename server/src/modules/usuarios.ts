@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { q, run, tx } from '../db.js';
+import { log, q, run, tx } from '../db.js';
 import { auth, HttpError, id, me, requireRole } from '../http.js';
 
 const r = Router();
@@ -43,6 +43,7 @@ r.post('/', requireRole('admin'), async (req, res) => {
       cx,
     );
     for (const s of b.sedes) await run('INSERT INTO usuario_sedes (user_id, sede_id) VALUES (?,?)', [ins.insertId, s], cx);
+    await log(cx, me(req).id, 'usuario', ins.insertId, 'crear', { rol: b.rol, cargo: b.cargo, sedes: b.sedes });
     return ins.insertId;
   });
   res.status(201).json({ id: nuevo });
@@ -64,8 +65,17 @@ r.patch('/:id', requireRole('admin'), async (req, res) => {
     .parse(req.body);
   // No permitir que un admin se desactive ni se quite a sí mismo el rol de administrador.
   if (uid === u.id && b.activo === false) throw new HttpError(409, 'No puedes desactivar tu propia cuenta');
-  if (uid === u.id && b.rol !== undefined && b.rol !== 'admin') throw new HttpError(409, 'No puedes quitarte tu propio rol de administrador');
+  if (uid === u.id && b.rol !== undefined && b.rol !== 'admin')
+    throw new HttpError(409, 'No puedes quitarte tu propio rol de administrador');
   await tx(async (cx) => {
+    const [objetivo] = await q<{ rol: string; activo: number }>('SELECT rol, activo FROM users WHERE id = ?', [uid], cx);
+    if (!objetivo) throw new HttpError(404, 'Usuario no encontrado');
+    // No dejar el sistema sin administradores activos.
+    const quitaAdmin = objetivo.rol === 'admin' && ((b.rol !== undefined && b.rol !== 'admin') || b.activo === false);
+    if (quitaAdmin) {
+      const [{ n }] = await q<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE rol = 'admin' AND activo = 1 AND id <> ?", [uid], cx);
+      if (!n) throw new HttpError(409, 'Debe quedar al menos un administrador activo');
+    }
     const sets: string[] = [];
     const vals: any[] = [];
     const add = (col: string, v: unknown) => (sets.push(`${col} = ?`), vals.push(v));
@@ -75,13 +85,19 @@ r.patch('/:id', requireRole('admin'), async (req, res) => {
     if (b.cargo !== undefined) add('cargo', b.cargo);
     if (b.activo !== undefined) add('activo', b.activo ? 1 : 0);
     if (b.password) add('password_hash', await bcrypt.hash(b.password, 10));
-    if (sets.length) {
-      const upd = await run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...vals, uid], cx);
-      if (!upd.affectedRows) throw new HttpError(404, 'Usuario no encontrado');
-    }
+    if (sets.length) await run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...vals, uid], cx);
     if (b.sedes) {
       await run('DELETE FROM usuario_sedes WHERE user_id = ?', [uid], cx);
       for (const s of b.sedes) await run('INSERT INTO usuario_sedes (user_id, sede_id) VALUES (?,?)', [uid, s], cx);
+    }
+    if (Object.keys(b).length) {
+      await log(cx, u.id, 'usuario', uid, 'actualizar', {
+        campos: Object.keys(b),
+        rol: b.rol,
+        activo: b.activo,
+        password_reset: !!b.password,
+        sedes: b.sedes,
+      });
     }
   });
   res.json({ ok: true });
