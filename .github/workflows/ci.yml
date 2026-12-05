@@ -22,6 +22,7 @@ jobs:
       run:
         working-directory: server
     env:
+      NODE_ENV: test
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
       DB_USER: root
@@ -30,6 +31,8 @@ jobs:
       DB_TIMEZONE: '-05:00'
       JWT_SECRET: ci-secreto-largo-para-tests-123456
       UPLOAD_DIR: ./uploads
+      CORS_ORIGIN: http://localhost:5173
+      TRUST_PROXY: 'false'
       ADMIN_EMAIL: admin@discol.com
       ADMIN_PASSWORD: Admin-de-prueba-1
       PORT: 3000
@@ -37,13 +40,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - run: npm test
+      - run: npm run test:coverage
+      - run: npm audit --omit=dev
       # Prueba de humo de punta a punta contra MariaDB real
       - name: Esquema + seed
         run: |
@@ -67,9 +73,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:coverage
       - run: npm run build
+      - run: npm audit --omit=dev
