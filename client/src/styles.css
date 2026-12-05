@@ -1217,3 +1217,57 @@ body {
     padding: 24px !important;
   }
 }
+
+/* Forms / cards refinement */
+.ant-form-item-label > label {
+  font-weight: 600;
+  color: #344054;
+}
+.ant-form-item {
+  margin-bottom: 16px;
+}
+.ant-card-head-title {
+  font-weight: 700;
+  color: #17212b;
+}
+.ant-card-hoverable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+}
+.detalle-grid .ant-card,
+.login-card,
+.resumen-card {
+  border-radius: 18px;
+}
+.page-header .ant-typography-secondary {
+  font-size: 14px;
+}
+.ant-alert {
+  border-radius: 12px;
+}
+.ant-modal-content {
+  border-radius: 18px;
+  overflow: hidden;
+}
+.ant-modal-header {
+  margin-bottom: 16px;
+}
+.ant-select-selector,
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-picker,
+.ant-input-number,
+.ant-input-number-group-wrapper {
+  border-radius: 10px !important;
+}
+.ant-input-textarea-affix-wrapper {
+  border-radius: 10px !important;
+}
+.form-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #667085;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
