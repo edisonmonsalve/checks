@@ -953,3 +953,55 @@ h5,
     grid-template-columns: repeat(3, 1fr);
   }
 }
+.nav-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+.nav-label {
+  font-size: 0.82rem;
+}
+.nav-link {
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .app-nav {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+    border-bottom: 0;
+    border-top: 1px solid var(--borde-suave);
+    box-shadow: 0 -6px 20px rgba(8, 14, 30, 0.06);
+  }
+  .nav-link {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    font-size: 0.72rem;
+    justify-content: center;
+    text-align: center;
+  }
+  .nav-label {
+    font-size: 0.72rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .ant-layout-content.contenido {
+    padding-bottom: 96px;
+  }
+}
+@media (min-width: 761px) {
+  .nav-icon {
+    font-size: 16px;
+  }
+}

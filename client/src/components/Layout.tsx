@@ -1,6 +1,14 @@
 ﻿import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Layout as AntLayout, Button, Space, Typography } from 'antd';
-import { LogoutOutlined } from '@ant-design/icons';
+import {
+  LogoutOutlined,
+  HomeOutlined,
+  ExclamationCircleOutlined,
+  BarChartOutlined,
+  UnorderedListOutlined,
+  BankOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import { useAuth } from '../auth';
 
 const { Header, Content } = AntLayout;
@@ -10,12 +18,12 @@ export function Layout() {
   const location = useLocation();
 
   const links = [
-    { to: '/', label: 'Inicio', show: true, end: true },
-    { to: '/no-conformidades', label: 'No conformidades', show: esSupervisor },
-    { to: '/reportes', label: 'Reportes', show: esSupervisor },
-    { to: '/admin/listas', label: 'Listas', show: esAdmin },
-    { to: '/admin/sedes', label: 'Sedes', show: esAdmin },
-    { to: '/admin/usuarios', label: 'Usuarios', show: esAdmin },
+    { to: '/', label: 'Inicio', icon: <HomeOutlined />, show: true, end: true },
+    { to: '/no-conformidades', label: 'NC', icon: <ExclamationCircleOutlined />, show: esSupervisor },
+    { to: '/reportes', label: 'Reportes', icon: <BarChartOutlined />, show: esSupervisor },
+    { to: '/admin/listas', label: 'Listas', icon: <UnorderedListOutlined />, show: esAdmin },
+    { to: '/admin/sedes', label: 'Sedes', icon: <BankOutlined />, show: esAdmin },
+    { to: '/admin/usuarios', label: 'Usuarios', icon: <TeamOutlined />, show: esAdmin },
   ].filter((l) => l.show);
 
   const isActive = (to: string, end?: boolean) => (end ? location.pathname === to : location.pathname.startsWith(to));
@@ -43,7 +51,8 @@ export function Layout() {
       <nav className="app-nav" aria-label="Navegación principal">
         {links.map((l) => (
           <NavLink key={l.to} to={l.to} end={l.end} className={() => (isActive(l.to, l.end) ? 'nav-link activa' : 'nav-link')}>
-            {l.label}
+            <span className="nav-icon">{l.icon}</span>
+            <span className="nav-label">{l.label}</span>
           </NavLink>
         ))}
       </nav>
