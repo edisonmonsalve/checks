@@ -19,10 +19,14 @@ export function NoCumpleEvidencia() {
       setItem(it);
       setObservacion(it?.observacion ?? '');
       setEvidencias(it?.evidencias ?? []);
-    } catch (e) { setError(e instanceof ApiError ? e.message : 'No se pudo cargar'); }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo cargar');
+    }
   }, [id, itemId]);
 
-  useEffect(() => { void cargar(); }, [cargar]);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
   async function guardarObs() {
     if (!item) return;
@@ -33,7 +37,8 @@ export function NoCumpleEvidencia() {
 
   async function onFoto(file: File | undefined) {
     if (!file || !item) return;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
       await guardarObs();
       const d = await get<Inspeccion>(`/inspecciones/${id}`);
@@ -41,20 +46,34 @@ export function NoCumpleEvidencia() {
       if (rid == null) throw new ApiError(422, 'Guarda primero la respuesta');
       await subirArchivo(`/respuestas/${rid}/evidencias`, file, file.name || 'foto.png'); // RF-22 cámara o galería
       await cargar();
-    } catch (e) { setError(e instanceof ApiError ? e.message : 'No se pudo subir la foto'); }
-    finally { setBusy(false); }
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo subir la foto');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function borrar(evid: number) {
-    try { await del(`/evidencias/${evid}`); await cargar(); } // RF-26 solo en borrador
-    catch (e) { setError(e instanceof ApiError ? e.message : 'No se pudo borrar'); }
+    try {
+      await del(`/evidencias/${evid}`);
+      await cargar();
+    } catch (e) {
+      // RF-26 solo en borrador
+      setError(e instanceof ApiError ? e.message : 'No se pudo borrar');
+    }
   }
 
   async function guardar() {
-    setBusy(true); setError('');
-    try { await guardarObs(); nav(`/inspecciones/${id}`); }
-    catch (e) { setError(e instanceof ApiError ? e.message : 'No se pudo guardar'); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setError('');
+    try {
+      await guardarObs();
+      nav(`/inspecciones/${id}`);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo guardar');
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!item) return <div className="cargando">Cargando…</div>;
@@ -63,25 +82,49 @@ export function NoCumpleEvidencia() {
     <div>
       <h1>No cumple y evidencia</h1>
       <div className="card">
-        <p className="muted">{item.area}{item.critico ? ' · Crítico' : ''}</p>
+        <p className="muted">
+          {item.area}
+          {item.critico ? ' · Crítico' : ''}
+        </p>
         <div style={{ marginBottom: 8 }}>{item.texto}</div>
 
-        {error && <div className="error" role="alert">{error}</div>}
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
 
         <label htmlFor="obs">Observación (obligatoria)</label>
-        <textarea id="obs" value={observacion} maxLength={1000} onChange={(e) => setObservacion(e.target.value)} placeholder="Describe lo que falla…" />
+        <textarea
+          id="obs"
+          value={observacion}
+          maxLength={1000}
+          onChange={(e) => setObservacion(e.target.value)}
+          placeholder="Describe lo que falla…"
+        />
 
         <label htmlFor="foto">Foto de evidencia (cámara o galería)</label>
         {/* RF-22; RF-23 JPG/PNG ≤5MB validado en servidor; capture abre la cámara. */}
-        <input id="foto" type="file" accept="image/jpeg,image/png" capture="environment" disabled={busy} onChange={(e) => onFoto(e.target.files?.[0])} />
+        <input
+          id="foto"
+          type="file"
+          accept="image/jpeg,image/png"
+          capture="environment"
+          disabled={busy}
+          onChange={(e) => onFoto(e.target.files?.[0])}
+        />
 
         <div className="muted" style={{ marginTop: 8 }}>
           {evidencias.length} evidencia(s). Se exige al menos una foto para finalizar.
         </div>
 
         <div className="acciones">
-          <button className="btn" disabled={busy || !observacion.trim()} onClick={guardar}>Guardar</button>
-          <button className="btn outline" onClick={() => nav(`/inspecciones/${id}`)}>Volver</button>
+          <button className="btn" disabled={busy || !observacion.trim()} onClick={guardar}>
+            Guardar
+          </button>
+          <button className="btn outline" onClick={() => nav(`/inspecciones/${id}`)}>
+            Volver
+          </button>
         </div>
       </div>
 
@@ -89,7 +132,14 @@ export function NoCumpleEvidencia() {
         <section className="card">
           <h3>Evidencias</h3>
           <ul className="lista">
-            {evidencias.map((e) => <li key={e} className="muted">Evidencia #{e} <button className="btn outline sm" onClick={() => borrar(e)}>Borrar</button></li>)}
+            {evidencias.map((e) => (
+              <li key={e} className="muted">
+                Evidencia #{e}{' '}
+                <button className="btn outline sm" onClick={() => borrar(e)}>
+                  Borrar
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       )}

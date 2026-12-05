@@ -14,54 +14,97 @@ export function Inicio() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    get<Sede[]>('/sedes').then((s) => { setSedes(s); if (s.length) setSedeId(s[0].id); }).catch(() => setError('No se pudieron cargar las sedes'));
-    get<Lista[]>('/listas').then((l) => { setListas(l); if (l.length) setListaId(l[0].id); }).catch(() => {});
-    get<InspeccionResumen[]>('/inspecciones?limit=10').then(setHistorial).catch(() => {});
+    get<Sede[]>('/sedes')
+      .then((s) => {
+        setSedes(s);
+        if (s.length) setSedeId(s[0].id);
+      })
+      .catch(() => setError('No se pudieron cargar las sedes'));
+    get<Lista[]>('/listas')
+      .then((l) => {
+        setListas(l);
+        if (l.length) setListaId(l[0].id);
+      })
+      .catch(() => {});
+    get<InspeccionResumen[]>('/inspecciones?limit=10')
+      .then(setHistorial)
+      .catch(() => {});
   }, []);
 
   async function iniciar() {
     if (sedeId === '' || listaId === '') return;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     try {
       const r = await post<{ id: number }>('/inspecciones', { sede_id: sedeId, lista_id: listaId });
       nav(`/inspecciones/${r.id}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No se pudo iniciar el chequeo');
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <div>
       <h1>Inicio</h1>
-      {error && <div className="error" role="alert">{error}</div>}
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
 
       <section className="card">
         <h2>Nuevo chequeo</h2>
         <label htmlFor="sede">Sede</label>
         <select id="sede" value={sedeId} onChange={(e) => setSedeId(Number(e.target.value))}>
-          {sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+          {sedes.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.nombre}
+            </option>
+          ))}
         </select>
         <label htmlFor="lista">Lista de chequeo</label>
         <select id="lista" value={listaId} onChange={(e) => setListaId(Number(e.target.value))}>
-          {listas.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+          {listas.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.nombre}
+            </option>
+          ))}
         </select>
         <div className="acciones">
-          <button className="btn btn-block" disabled={busy || sedeId === '' || listaId === ''} onClick={iniciar}>{busy ? 'Iniciando…' : 'Iniciar chequeo'}</button>
+          <button className="btn btn-block" disabled={busy || sedeId === '' || listaId === ''} onClick={iniciar}>
+            {busy ? 'Iniciando…' : 'Iniciar chequeo'}
+          </button>
         </div>
       </section>
 
       <h2>Mis chequeos recientes</h2>
-      {historial.length === 0 ? <p className="muted">Sin chequeos todavía.</p> : (
+      {historial.length === 0 ? (
+        <p className="muted">Sin chequeos todavía.</p>
+      ) : (
         <ul className="lista">
           {historial.map((i) => (
             <li key={i.id} className="card">
-              <div><strong>{i.lista}</strong> · {i.sede}</div>
-              <div className="muted">{i.fecha} · {i.responsable}</div>
+              <div>
+                <strong>{i.lista}</strong> · {i.sede}
+              </div>
+              <div className="muted">
+                {i.fecha} · {i.responsable}
+              </div>
               <div className="acciones">
-                <span className={`badge ${i.estado === 'finalizada' ? 'ok' : i.estado === 'anulada' ? 'nc' : 'info'}`}>{etiquetaEstado(i.estado)}</span>
+                <span className={`badge ${i.estado === 'finalizada' ? 'ok' : i.estado === 'anulada' ? 'nc' : 'info'}`}>
+                  {etiquetaEstado(i.estado)}
+                </span>
                 {i.cumplimiento_pct != null && <span className="badge info">{i.cumplimiento_pct} %</span>}
-                <Link className="btn outline sm" to={`/inspecciones/${i.id}/detalle`}>Ver detalle</Link>
-                {i.estado === 'borrador' && <Link className="btn sm" to={`/inspecciones/${i.id}`}>Continuar</Link>}
+                <Link className="btn outline sm" to={`/inspecciones/${i.id}/detalle`}>
+                  Ver detalle
+                </Link>
+                {i.estado === 'borrador' && (
+                  <Link className="btn sm" to={`/inspecciones/${i.id}`}>
+                    Continuar
+                  </Link>
+                )}
               </div>
             </li>
           ))}

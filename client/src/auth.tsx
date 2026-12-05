@@ -26,12 +26,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((u) => vivo && setUsuario(u))
       .catch(() => {
         tokens.clear();
-        vivo && setUsuario(null);
+        if (vivo) setUsuario(null);
       })
-      .finally(() => vivo && setCargando(false));
+      .finally(() => {
+        if (vivo) setCargando(false);
+      });
     return () => {
       vivo = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const alExpirar = () => setUsuario(null);
+    window.addEventListener('auth:unauthorized', alExpirar);
+    return () => window.removeEventListener('auth:unauthorized', alExpirar);
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -47,12 +55,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <Ctx.Provider value={{ usuario, cargando, login, logout, esAdmin: usuario?.rol === 'admin', esSupervisor: usuario?.rol === 'supervisor' || usuario?.rol === 'admin' }}>
+    <Ctx.Provider
+      value={{
+        usuario,
+        cargando,
+        login,
+        logout,
+        esAdmin: usuario?.rol === 'admin',
+        esSupervisor: usuario?.rol === 'supervisor' || usuario?.rol === 'admin',
+      }}
+    >
       {children}
     </Ctx.Provider>
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- el hook comparte el contexto del proveedor.
 export function useAuth() {
   const c = useContext(Ctx);
   if (!c) throw new Error('useAuth fuera de AuthProvider');

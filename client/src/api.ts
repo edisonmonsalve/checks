@@ -29,6 +29,13 @@ export const tokens = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
 
+/** Si la API responde 401, invalida la sesión local para que la UI vuelva al login. */
+function manejarSesion(status: number) {
+  if (status !== 401) return;
+  tokens.clear();
+  window.dispatchEvent(new Event('auth:unauthorized'));
+}
+
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
   const t = tokens.get();
@@ -37,7 +44,10 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   const r = await fetch(BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   const ct = r.headers.get('content-type') ?? '';
   const data = ct.includes('json') ? await r.json() : null;
-  if (!r.ok) throw new ApiError(r.status, (data as { error?: string })?.error ?? `Error ${r.status}`, (data as { detalles?: unknown })?.detalles);
+  if (!r.ok) {
+    manejarSesion(r.status);
+    throw new ApiError(r.status, (data as { error?: string })?.error ?? `Error ${r.status}`, (data as { detalles?: unknown })?.detalles);
+  }
   return data as T;
 }
 
@@ -47,14 +57,20 @@ export async function subirArchivo<T = unknown>(path: string, file: File | Blob,
   const t = tokens.get();
   const r = await fetch(BASE + path, { method: 'POST', headers: t ? { authorization: `Bearer ${t}` } : {}, body: form });
   const data = await r.json().catch(() => null);
-  if (!r.ok) throw new ApiError(r.status, (data as { error?: string })?.error ?? `Error ${r.status}`);
+  if (!r.ok) {
+    manejarSesion(r.status);
+    throw new ApiError(r.status, (data as { error?: string })?.error ?? `Error ${r.status}`);
+  }
   return data as T;
 }
 
 export async function descargarBlob(path: string): Promise<Blob> {
   const t = tokens.get();
   const r = await fetch(BASE + path, { headers: t ? { authorization: `Bearer ${t}` } : {} });
-  if (!r.ok) throw new ApiError(r.status, 'No se pudo descargar');
+  if (!r.ok) {
+    manejarSesion(r.status);
+    throw new ApiError(r.status, 'No se pudo descargar');
+  }
   return r.blob();
 }
 

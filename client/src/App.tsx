@@ -26,7 +26,13 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route element={<RequireAuth><Layout /></RequireAuth>}>
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
         <Route index element={<Inicio />} />
         <Route path="/inspecciones/:id" element={<Chequeo />} />
         <Route path="/inspecciones/:id/no-cumple/:itemId" element={<NoCumpleEvidencia />} />
@@ -34,9 +40,30 @@ export default function App() {
         <Route path="/no-conformidades" element={<NoConformidades />} />
         <Route path="/no-conformidades/:id" element={<DetalleNC />} />
         <Route path="/reportes" element={<Reportes />} />
-        <Route path="/admin/listas" element={<RequireAuth admin><AdminListas /></RequireAuth>} />
-        <Route path="/admin/sedes" element={<RequireAuth admin><AdminSedes /></RequireAuth>} />
-        <Route path="/admin/usuarios" element={<RequireAuth admin><AdminUsuarios /></RequireAuth>} />
+        <Route
+          path="/admin/listas"
+          element={
+            <RequireAuth admin>
+              <AdminListas />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/sedes"
+          element={
+            <RequireAuth admin>
+              <AdminSedes />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin/usuarios"
+          element={
+            <RequireAuth admin>
+              <AdminUsuarios />
+            </RequireAuth>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

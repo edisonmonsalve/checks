@@ -30,19 +30,19 @@ npm run preview
 
 ## Pantallas (11 del prototipo, ver `../docs/`)
 
-| # | Pantalla | Ruta |
-|---|---|---|
-| 1 | Inicio | `/` |
-| 2 | Chequeo por piso | `/inspecciones/:id` |
-| 3 | No cumple y evidencia | `/inspecciones/:id/no-cumple/:itemId` |
-| 4 | Plan de acción ACPM | `/no-conformidades/:id` |
-| 5 | Inicio de sesión | `/login` |
-| 6 | No conformidades (supervisor) | `/no-conformidades` |
-| 7 | Reportes (supervisor) | `/reportes` |
-| 8 | Detalle de inspección | `/inspecciones/:id/detalle` |
-| 9 | Admin · listas de chequeo | `/admin/listas` |
-| 10 | Admin · sedes y pisos | `/admin/sedes` |
-| 11 | Admin · usuarios y roles | `/admin/usuarios` |
+| #   | Pantalla                      | Ruta                                  |
+| --- | ----------------------------- | ------------------------------------- |
+| 1   | Inicio                        | `/`                                   |
+| 2   | Chequeo por piso              | `/inspecciones/:id`                   |
+| 3   | No cumple y evidencia         | `/inspecciones/:id/no-cumple/:itemId` |
+| 4   | Plan de acción ACPM           | `/no-conformidades/:id`               |
+| 5   | Inicio de sesión              | `/login`                              |
+| 6   | No conformidades (supervisor) | `/no-conformidades`                   |
+| 7   | Reportes (supervisor)         | `/reportes`                           |
+| 8   | Detalle de inspección         | `/inspecciones/:id/detalle`           |
+| 9   | Admin · listas de chequeo     | `/admin/listas`                       |
+| 10  | Admin · sedes y pisos         | `/admin/sedes`                        |
+| 11  | Admin · usuarios y roles      | `/admin/usuarios`                     |
 
 - Roles: `operador`, `supervisor`, `admin`. Rutas admin protegidas; acceso según rol (RF-02).
 - **Cierre de sesión** (RF-03): botón "Salir" descarta el token.

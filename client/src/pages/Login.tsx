@@ -30,14 +30,30 @@ export function Login() {
   return (
     <div className="login-wrap">
       <form className="login-card" onSubmit={onSubmit}>
-        <div className="brand"><img src="/icon.svg" alt="" width={32} height={32} /><span>DISCOL · Auditorías</span></div>
+        <div className="brand">
+          <img src="/icon.svg" alt="" width={32} height={32} />
+          <span>DISCOL · Auditorías</span>
+        </div>
         <h1>Inicio de sesión</h1>
-        {error && <div className="error" role="alert">{error}</div>}
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
         <label htmlFor="email">Correo</label>
         <input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <label htmlFor="password">Contraseña</label>
-        <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        <button className="btn btn-block" style={{ marginTop: 16 }} disabled={busy} type="submit">{busy ? 'Entrando…' : 'Entrar'}</button>
+        <input
+          id="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <button className="btn btn-block" style={{ marginTop: 16 }} disabled={busy} type="submit">
+          {busy ? 'Entrando…' : 'Entrar'}
+        </button>
       </form>
     </div>
   );

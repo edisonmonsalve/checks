@@ -12,7 +12,9 @@ export function Layout() {
         </div>
         <div className="topbar-right">
           <span className="usuario">{usuario?.nombre}</span>
-          <button className="btn ghost sm" onClick={logout}>Salir</button>
+          <button className="btn ghost sm" onClick={logout}>
+            Salir
+          </button>
         </div>
       </header>
 
@@ -21,12 +23,34 @@ export function Layout() {
       </main>
 
       <nav className="tabs" aria-label="Navegación">
-        <NavLink to="/" end className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>Inicio</NavLink>
-        {esSupervisor && <NavLink to="/no-conformidades" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>No conformidades</NavLink>}
-        {esSupervisor && <NavLink to="/reportes" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>Reportes</NavLink>}
-        {esAdmin && <NavLink to="/admin/listas" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>Listas</NavLink>}
-        {esAdmin && <NavLink to="/admin/sedes" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>Sedes</NavLink>}
-        {esAdmin && <NavLink to="/admin/usuarios" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>Usuarios</NavLink>}
+        <NavLink to="/" end className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
+          Inicio
+        </NavLink>
+        {esSupervisor && (
+          <NavLink to="/no-conformidades" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
+            No conformidades
+          </NavLink>
+        )}
+        {esSupervisor && (
+          <NavLink to="/reportes" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
+            Reportes
+          </NavLink>
+        )}
+        {esAdmin && (
+          <NavLink to="/admin/listas" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
+            Listas
+          </NavLink>
+        )}
+        {esAdmin && (
+          <NavLink to="/admin/sedes" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
+            Sedes
+          </NavLink>
+        )}
+        {esAdmin && (
+          <NavLink to="/admin/usuarios" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
+            Usuarios
+          </NavLink>
+        )}
       </nav>
     </div>
   );
