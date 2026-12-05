@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { log, q, run, tx } from '../db.js';
 import { assertSede, auth, type AuthUser, HttpError, id, inList, me, requireRole, sedesDe } from '../http.js';
@@ -77,7 +77,7 @@ r.get('/no-conformidades', async (req, res) => {
 r.get('/no-conformidades/:id', async (req, res) => {
   const a = await alcance(me(req));
   const [n] = await q(
-    `SELECT n.*, s.nombre AS sede, li.area, li.texto, r.id AS respuesta_id, r.observacion, i.id AS inspeccion_id, i.fecha
+    `SELECT n.*, s.nombre AS sede, li.area, li.texto, r.id AS respuesta_id, r.observacion, r.accion_tomada, r.responsable_area, r.area_oficina, i.id AS inspeccion_id, i.fecha
        ${FROM} WHERE n.id = ? AND ${a.sql}`,
     [id(req.params.id), ...a.params],
   );
@@ -112,9 +112,9 @@ r.post('/no-conformidades/:id/acpm', requireRole('supervisor', 'admin'), async (
     const [n] = await q('SELECT id, sede_id, estado FROM no_conformidades WHERE id = ? FOR UPDATE', [nid], cx);
     if (!n) throw new HttpError(404, 'No conformidad no encontrada');
     await assertSede(u, n.sede_id);
-    if (n.estado === 'cerrada') throw new HttpError(409, 'La no conformidad ya está cerrada');
+    if (n.estado === 'cerrada') throw new HttpError(409, 'La no conformidad ya estÃ¡ cerrada');
     const [resp] = await q('SELECT id FROM users WHERE id = ? AND activo = 1', [b.responsable_id], cx);
-    if (!resp) throw new HttpError(422, 'Responsable no válido');
+    if (!resp) throw new HttpError(422, 'Responsable no vÃ¡lido');
     const ins = await run(
       'INSERT INTO acpm (nc_id, tipo, causa_raiz, accion, responsable_id, fecha_limite) VALUES (?,?,?,?,?,?)',
       [nid, b.tipo, b.causa_raiz, b.accion, b.responsable_id, b.fecha_limite],
@@ -140,7 +140,7 @@ async function cargarAcpm(aid: number, u: AuthUser, cx?: any) {
     [aid],
     cx,
   );
-  if (!a) throw new HttpError(404, 'Acción no encontrada');
+  if (!a) throw new HttpError(404, 'AcciÃ³n no encontrada');
   if (u.rol === 'operador' && a.responsable_id !== u.id) throw new HttpError(403, 'Sin permiso');
   if (u.rol === 'supervisor') await assertSede(u, a.sede_id);
   return a;
@@ -151,13 +151,13 @@ r.patch('/acpm/:id', async (req, res) => {
   const b = z.object({ estado: z.enum(['en_ejecucion', 'ejecutada']) }).parse(req.body);
   await tx(async (cx) => {
     const a = await cargarAcpm(id(req.params.id), u, cx);
-    // RF-34: solo el responsable marca la acción como en ejecución / ejecutada.
-    if (a.responsable_id !== u.id) throw new HttpError(403, 'Solo el responsable puede cambiar el estado de la acción');
+    // RF-34: solo el responsable marca la acciÃ³n como en ejecuciÃ³n / ejecutada.
+    if (a.responsable_id !== u.id) throw new HttpError(403, 'Solo el responsable puede cambiar el estado de la acciÃ³n');
     if (ORDEN[b.estado] <= ORDEN[a.estado] || a.estado === 'verificada') throw new HttpError(409, 'Cambio de estado no permitido');
-    if (a.nc_estado === 'cerrada' || a.inspeccion_estado === 'anulada') throw new HttpError(409, 'La no conformidad ya está cerrada');
+    if (a.nc_estado === 'cerrada' || a.inspeccion_estado === 'anulada') throw new HttpError(409, 'La no conformidad ya estÃ¡ cerrada');
     if (b.estado === 'ejecutada') {
       const [{ n }] = await q<{ n: number }>('SELECT COUNT(*) AS n FROM evidencias WHERE acpm_id = ?', [a.id], cx);
-      if (n < 1) throw new HttpError(422, 'Adjunta evidencia de lo hecho antes de marcar la acción como ejecutada');
+      if (n < 1) throw new HttpError(422, 'Adjunta evidencia de lo hecho antes de marcar la acciÃ³n como ejecutada');
     }
     await run(
       `UPDATE acpm SET estado = ?, ejecutada_at = IF(? = 'ejecutada', NOW(), ejecutada_at), ejecutada_por = IF(? = 'ejecutada', ?, ejecutada_por) WHERE id = ?`,
@@ -173,9 +173,9 @@ r.post('/acpm/:id/evidencias', subirUna, async (req, res) => {
   const u = me(req);
   const a = await cargarAcpm(id(req.params.id), u);
   // RF-34: solo el responsable ejecuta y adjunta la evidencia de lo hecho.
-  if (a.responsable_id !== u.id) throw new HttpError(403, 'Solo el responsable de la acción puede adjuntar evidencia');
-  if (a.estado === 'verificada') throw new HttpError(409, 'La acción ya fue verificada');
-  if (a.nc_estado === 'cerrada' || a.inspeccion_estado === 'anulada') throw new HttpError(409, 'La no conformidad ya está cerrada');
+  if (a.responsable_id !== u.id) throw new HttpError(403, 'Solo el responsable de la acciÃ³n puede adjuntar evidencia');
+  if (a.estado === 'verificada') throw new HttpError(409, 'La acciÃ³n ya fue verificada');
+  if (a.nc_estado === 'cerrada' || a.inspeccion_estado === 'anulada') throw new HttpError(409, 'La no conformidad ya estÃ¡ cerrada');
   res.status(201).json({ id: await guardarArchivo(req.file, u.id, a.sede_id, { acpmId: a.id }) });
 });
 
@@ -184,10 +184,10 @@ r.post('/acpm/:id/verificar', requireRole('supervisor', 'admin'), async (req, re
   const b = z.object({ verificacion_eficacia: z.string().trim().min(5).max(1000) }).parse(req.body);
   await tx(async (cx) => {
     const a = await cargarAcpm(id(req.params.id), u, cx);
-    if (a.estado !== 'ejecutada') throw new HttpError(409, 'La acción debe estar ejecutada para verificarla');
-    if (a.nc_estado === 'cerrada' || a.inspeccion_estado === 'anulada') throw new HttpError(409, 'La no conformidad ya está cerrada');
-    if (a.responsable_id === u.id) throw new HttpError(403, 'Quien ejecuta la acción no puede verificarla');
-    if (a.ejecutada_por === u.id) throw new HttpError(403, 'Quien marcó la acción como ejecutada no puede verificarla');
+    if (a.estado !== 'ejecutada') throw new HttpError(409, 'La acciÃ³n debe estar ejecutada para verificarla');
+    if (a.nc_estado === 'cerrada' || a.inspeccion_estado === 'anulada') throw new HttpError(409, 'La no conformidad ya estÃ¡ cerrada');
+    if (a.responsable_id === u.id) throw new HttpError(403, 'Quien ejecuta la acciÃ³n no puede verificarla');
+    if (a.ejecutada_por === u.id) throw new HttpError(403, 'Quien marcÃ³ la acciÃ³n como ejecutada no puede verificarla');
     await run(
       "UPDATE acpm SET estado = 'verificada', verificada_por = ?, verificacion_eficacia = ?, verificada_at = NOW() WHERE id = ?",
       [u.id, b.verificacion_eficacia, a.id],

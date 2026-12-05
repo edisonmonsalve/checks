@@ -7,6 +7,8 @@ import { calcularCumplimiento } from '../util.js';
 const r = Router();
 r.use(auth);
 
+const accionTomada = z.enum(['apague', 'desconecte', 'cerre', 'reporte', 'no_aplica']);
+
 async function cargar(inspId: number, u: AuthUser, cx?: any) {
   const [i] = await q(
     `SELECT i.*, s.nombre AS sede, l.nombre AS lista, u.nombre AS responsable
@@ -39,7 +41,6 @@ r.post('/', async (req, res) => {
     `SELECT id, estado FROM inspecciones WHERE sede_id = ? AND lista_id = ? AND responsable_id = ? AND fecha = CURDATE()`,
     [b.sede_id, b.lista_id, u.id],
   );
-  // RF-12/RN-01: si ya tiene uno del día con esa lista se devuelve el mismo borrador; no se puede duplicar.
   if (ya) {
     if (ya.estado === 'borrador') {
       res.json({ id: ya.id, existente: true });
@@ -125,7 +126,7 @@ r.get('/:id', async (req, res) => {
   const i = await cargar(id(req.params.id), me(req));
   const items = await q(
     `SELECT li.id AS item_id, li.area, li.texto, li.critico, li.foto_requerida,
-            r.id AS respuesta_id, r.resultado, r.observacion
+            r.id AS respuesta_id, r.resultado, r.observacion, r.accion_tomada, r.responsable_area, r.area_oficina
        FROM lista_items li
   LEFT JOIN respuestas r ON r.item_id = li.id AND r.inspeccion_id = ?
       WHERE li.version_id = ? ORDER BY li.orden, li.id`,
@@ -148,11 +149,24 @@ r.put('/:id/respuestas/:itemId', async (req, res) => {
   const itemId = id(req.params.itemId);
   const [it] = await q('SELECT id FROM lista_items WHERE id = ? AND version_id = ?', [itemId, i.version_id]);
   if (!it) throw new HttpError(404, 'El ítem no pertenece a esta inspección');
-  const b = z.object({ resultado: z.enum(['C', 'NC', 'NA']), observacion: z.string().trim().max(1000).optional() }).parse(req.body);
+  const b = z
+    .object({
+      resultado: z.enum(['C', 'NC', 'NA']),
+      observacion: z.string().trim().max(1000).optional(),
+      accion_tomada: accionTomada.nullable().optional(),
+      responsable_area: z.string().trim().max(120).optional(),
+      area_oficina: z.string().trim().max(120).optional(),
+    })
+    .parse(req.body);
+  if (b.resultado === 'NC' && b.accion_tomada === undefined) {
+    // permitir guardar parcial desde el chequeo rápido; la pantalla de detalle exige completar
+  }
   await run(
-    `INSERT INTO respuestas (inspeccion_id, item_id, resultado, observacion) VALUES (?,?,?,?)
-     ON DUPLICATE KEY UPDATE resultado = VALUES(resultado), observacion = VALUES(observacion)`,
-    [i.id, itemId, b.resultado, b.observacion ?? null],
+    `INSERT INTO respuestas (inspeccion_id, item_id, resultado, observacion, accion_tomada, responsable_area, area_oficina)
+     VALUES (?,?,?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE resultado = VALUES(resultado), observacion = VALUES(observacion),
+       accion_tomada = VALUES(accion_tomada), responsable_area = VALUES(responsable_area), area_oficina = VALUES(area_oficina)`,
+    [i.id, itemId, b.resultado, b.observacion ?? null, b.accion_tomada ?? null, b.responsable_area ?? null, b.area_oficina ?? null],
   );
   const [resp] = await q('SELECT id FROM respuestas WHERE inspeccion_id = ? AND item_id = ?', [i.id, itemId]);
   res.json({ respuesta_id: resp.id });
@@ -160,13 +174,19 @@ r.put('/:id/respuestas/:itemId', async (req, res) => {
 
 r.post('/:id/finalizar', async (req, res) => {
   const u = me(req);
+  const b = z
+    .object({
+      confirmacion: z.boolean().optional(),
+      firma_nombre: z.string().trim().max(120).optional(),
+    })
+    .parse(req.body ?? {});
   const out = await tx(async (cx) => {
     const [i] = await q('SELECT * FROM inspecciones WHERE id = ? FOR UPDATE', [id(req.params.id)], cx);
     if (!i || i.responsable_id !== u.id) throw new HttpError(404, 'Inspección no encontrada');
     if (i.estado !== 'borrador') throw new HttpError(409, 'La inspección ya fue finalizada o anulada');
 
     const items = await q(
-      `SELECT li.id, li.critico, li.foto_requerida, r.id AS respuesta_id, r.resultado, r.observacion,
+      `SELECT li.id, li.critico, li.foto_requerida, r.id AS respuesta_id, r.resultado, r.observacion, r.accion_tomada,
               (SELECT COUNT(*) FROM evidencias e WHERE e.respuesta_id = r.id) AS fotos
          FROM lista_items li
     LEFT JOIN respuestas r ON r.item_id = li.id AND r.inspeccion_id = ?
@@ -178,12 +198,19 @@ r.post('/:id/finalizar', async (req, res) => {
     const nc = items.filter((x) => x.resultado === 'NC');
     if (nc.some((x) => !String(x.observacion ?? '').trim() || x.fotos < 1))
       throw new HttpError(422, 'Cada "No cumple" requiere observación y al menos una evidencia');
+    if (nc.some((x) => !String(x.accion_tomada ?? '').trim())) throw new HttpError(422, 'Cada "No cumple" requiere acción tomada');
     if (items.some((x) => x.foto_requerida && x.resultado !== 'NA' && x.fotos < 1))
       throw new HttpError(422, 'Hay ítems que exigen foto de evidencia');
+    if (b.confirmacion !== true) throw new HttpError(422, 'Debes confirmar el recorrido antes de finalizar');
+    if (!String(b.firma_nombre ?? '').trim()) throw new HttpError(422, 'La firma/nombre del responsable es obligatoria');
 
     const cumplen = items.filter((x) => x.resultado === 'C').length;
     const pct = calcularCumplimiento(cumplen, nc.length);
-    await run("UPDATE inspecciones SET estado = 'finalizada', fin_at = NOW(), cumplimiento_pct = ? WHERE id = ?", [pct, i.id], cx);
+    await run(
+      "UPDATE inspecciones SET estado = 'finalizada', fin_at = NOW(), cumplimiento_pct = ?, confirmacion = 1, firma_nombre = ? WHERE id = ?",
+      [pct, b.firma_nombre!.trim(), i.id],
+      cx,
+    );
     for (const x of nc) {
       const ncIns = await run(
         'INSERT INTO no_conformidades (respuesta_id, sede_id, critica) VALUES (?,?,?)',
@@ -196,7 +223,7 @@ r.post('/:id/finalizar', async (req, res) => {
         critica: !!x.critico,
       });
     }
-    await log(cx, u.id, 'inspeccion', i.id, 'finalizar', { pct, no_conformidades: nc.length });
+    await log(cx, u.id, 'inspeccion', i.id, 'finalizar', { pct, no_conformidades: nc.length, firma_nombre: b.firma_nombre!.trim() });
     return { cumplimiento_pct: pct, no_conformidades: nc.length };
   });
   res.json(out);
