@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { Alert, Button, Card, Input, Space, Spin, Typography } from 'antd';
+import { ArrowLeftOutlined, CameraOutlined, DeleteOutlined, SaveOutlined } from '@ant-design/icons';
 import { get, put, del, subirArchivo, ApiError } from '../api';
 import { EvidenciaImg } from '../components/EvidenciaImg';
 import type { Inspeccion, ItemInspeccion } from '../types';
 
+const { Title, Text, Paragraph } = Typography;
+
 export function NoCumpleEvidencia() {
   const { id, itemId } = useParams();
   const nav = useNavigate();
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [item, setItem] = useState<ItemInspeccion | null>(null);
   const [observacion, setObservacion] = useState('');
   const [error, setError] = useState('');
@@ -31,7 +36,6 @@ export function NoCumpleEvidencia() {
 
   async function guardarObs() {
     if (!item) return;
-    // RN-03: todo «No cumple» lleva observación.
     await put(`/inspecciones/${id}/respuestas/${item.item_id}`, { resultado: 'NC', observacion });
     await cargar();
   }
@@ -45,12 +49,13 @@ export function NoCumpleEvidencia() {
       const d = await get<Inspeccion>(`/inspecciones/${id}`);
       const rid = (d.items ?? []).find((x) => x.item_id === item.item_id)?.respuesta_id;
       if (rid == null) throw new ApiError(422, 'Guarda primero la respuesta');
-      await subirArchivo(`/respuestas/${rid}/evidencias`, file, file.name || 'foto.png'); // RF-22 cámara o galería
+      await subirArchivo(`/respuestas/${rid}/evidencias`, file, file.name || 'foto.png');
       await cargar();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No se pudo subir la foto');
     } finally {
       setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
     }
   }
 
@@ -59,7 +64,6 @@ export function NoCumpleEvidencia() {
       await del(`/evidencias/${evid}`);
       await cargar();
     } catch (e) {
-      // RF-26 solo en borrador
       setError(e instanceof ApiError ? e.message : 'No se pudo borrar');
     }
   }
@@ -77,78 +81,106 @@ export function NoCumpleEvidencia() {
     }
   }
 
-  if (!item) return <div className="cargando">Cargando…</div>;
+  if (!item) {
+    return (
+      <div style={{ padding: 48, textAlign: 'center' }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
 
   return (
     <div>
-      <h1>No cumple y evidencia</h1>
-      <div className="card">
-        <p className="muted">
+      <div className="page-header">
+        <div>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            No cumple y evidencia
+          </Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            Registra la observación y la foto antes de continuar.
+          </Paragraph>
+        </div>
+      </div>
+
+      <Card style={{ marginBottom: 16 }}>
+        <Text type="secondary">
           {item.area}
           {item.critico ? ' · Crítico' : ''}
-        </p>
-        <div style={{ marginBottom: 8 }}>{item.texto}</div>
+        </Text>
+        <Paragraph style={{ marginTop: 8, marginBottom: 0, fontSize: 16 }}>{item.texto}</Paragraph>
+      </Card>
 
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}
 
-        <label htmlFor="obs">Observación (obligatoria)</label>
-        <textarea
+      <Card title="Observación" style={{ marginBottom: 16 }}>
+        <Text strong>Describe lo que no cumple (obligatoria)</Text>
+        <Input.TextArea
           id="obs"
           value={observacion}
           maxLength={1000}
+          showCount
+          rows={4}
           onChange={(e) => setObservacion(e.target.value)}
-          placeholder="Describe lo que falla…"
+          placeholder="Describe lo que falla, dónde está y qué se observó…"
+          style={{ marginTop: 8 }}
         />
+      </Card>
 
-        <label htmlFor="foto">Foto de evidencia (cámara o galería)</label>
-        {/* RF-22; RF-23 JPG/PNG ≤5MB validado en servidor; capture abre la cámara. */}
+      <Card title="Evidencia fotográfica" style={{ marginBottom: 16 }}>
+        <Paragraph type="secondary" style={{ marginTop: 0 }}>
+          Toma una foto o selecciona una imagen (JPG/PNG, máx. 5 MB). Se exige al menos una para finalizar.
+        </Paragraph>
+
         <input
+          ref={fileRef}
           id="foto"
           type="file"
           accept="image/jpeg,image/png"
           capture="environment"
           disabled={busy}
           onChange={(e) => onFoto(e.target.files?.[0])}
+          style={{ display: 'none' }}
         />
+        <Space wrap>
+          <Button icon={<CameraOutlined />} onClick={() => fileRef.current?.click()} loading={busy}>
+            Agregar foto
+          </Button>
+          <Text type="secondary">{evidencias.length} evidencia(s)</Text>
+        </Space>
 
-        <div className="muted" style={{ marginTop: 8 }}>
-          {evidencias.length} evidencia(s). Se exige al menos una foto para finalizar.
-        </div>
+        {evidencias.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <div className="lista-cards">
+              {evidencias.map((e) => (
+                <Card key={e} size="small">
+                  <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                    <div className="galeria-evidencias" style={{ marginTop: 0 }}>
+                      <EvidenciaImg id={e} />
+                    </div>
+                    <div>
+                      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                        Evidencia #{e}
+                      </Text>
+                      <Button danger icon={<DeleteOutlined />} onClick={() => borrar(e)}>
+                        Borrar
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+      </Card>
 
-        <div className="acciones">
-          <button className="btn" disabled={busy || !observacion.trim()} onClick={guardar}>
-            Guardar
-          </button>
-          <button className="btn outline" onClick={() => nav(`/inspecciones/${id}`)}>
-            Volver
-          </button>
-        </div>
-      </div>
-
-      {evidencias.length > 0 && (
-        <section className="card">
-          <h3>Evidencias</h3>
-          <ul className="lista">
-            {evidencias.map((e) => (
-              <li key={e} className="card">
-                <div className="galeria-evidencias">
-                  <EvidenciaImg id={e} />
-                </div>
-                <div className="acciones">
-                  <span className="muted">Evidencia #{e}</span>
-                  <button className="btn outline sm" onClick={() => borrar(e)}>
-                    Borrar
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Space wrap>
+        <Button type="primary" icon={<SaveOutlined />} onClick={guardar} loading={busy} disabled={!observacion.trim()}>
+          Guardar y volver
+        </Button>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => nav(`/inspecciones/${id}`)}>
+          Volver al chequeo
+        </Button>
+      </Space>
     </div>
   );
 }

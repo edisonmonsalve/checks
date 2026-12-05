@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Alert, Card, Empty, Input, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
 import { get, ApiError } from '../api';
 
 interface Grupo {
@@ -23,6 +24,8 @@ interface Reincidencia {
   nc_total: number;
 }
 
+const { Title, Text, Paragraph } = Typography;
+
 export function Reportes() {
   const [agrupar, setAgrupar] = useState('sede');
   const [desde, setDesde] = useState('');
@@ -39,10 +42,9 @@ export function Reportes() {
       if (desde) p.set('desde', desde);
       if (hasta) p.set('hasta', hasta);
       const qs = p.toString();
-      const c = await get<Cumplimiento>(`/reportes/cumplimiento?agrupar=${agrupar}${qs ? '&' + qs : ''}`); // RF-38
-      setCumpl(c);
-      setNC(await get<RepNC>(`/reportes/no-conformidades${qs ? '?' + qs : ''}`)); // RF-39
-      setReinc(await get<Reincidencia[]>(`/reportes/reincidencias${qs ? '?' + qs : ''}`)); // RF-40
+      setCumpl(await get<Cumplimiento>(`/reportes/cumplimiento?agrupar=${agrupar}${qs ? '&' + qs : ''}`));
+      setNC(await get<RepNC>(`/reportes/no-conformidades${qs ? '?' + qs : ''}`));
+      setReinc(await get<Reincidencia[]>(`/reportes/reincidencias${qs ? '?' + qs : ''}`));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No se pudieron cargar los reportes');
     }
@@ -54,102 +56,109 @@ export function Reportes() {
 
   return (
     <div>
-      <h1>Reportes</h1>
-      {error && (
-        <div className="error" role="alert">
-          {error}
+      <div className="page-header">
+        <div>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            Reportes
+          </Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            Cumplimiento, no conformidades y reincidencias por periodo.
+          </Paragraph>
         </div>
-      )}
-      <section className="card">
-        <div className="grid cols-2">
-          <div>
-            <label>Agrupar por</label>
-            <select value={agrupar} onChange={(e) => setAgrupar(e.target.value)}>
-              <option value="sede">Sede</option>
-              <option value="piso">Piso</option>
-              <option value="responsable">Responsable</option>
-              <option value="lista">Lista</option>
-            </select>
-          </div>
-          <div>
-            <label>Desde</label>
-            <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
-          </div>
-          <div>
-            <label>Hasta</label>
-            <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
-          </div>
-        </div>
-        <p className="muted">Periodo por defecto: últimos 30 días. Umbral de cumplimiento aceptable: 90 %.</p>
-      </section>
+      </div>
 
-      {cumpl && (
-        <section className="card">
-          <h2>Cumplimiento</h2>
-          <p>
-            <strong>{cumpl.promedio_pct} %</strong> promedio ·{' '}
-            <span className={cumpl.promedio_pct >= 90 ? 'badge ok' : 'badge nc'}>
-              {cumpl.promedio_pct >= 90 ? 'aceptable' : 'bajo umbral'}
-            </span>
-          </p>
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Grupo</th>
-                <th>Cumple</th>
-                <th>No cumple</th>
-                <th>%</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cumpl.grupos.map((g) => (
-                <tr key={g.grupo}>
-                  <td>{g.grupo}</td>
-                  <td>{g.cumplen}</td>
-                  <td>{g.no_cumplen}</td>
-                  <td>{g.pct ?? 100}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+
+      <Card style={{ marginBottom: 16 }}>
+        <div className="grid cols-3">
+          <div>
+            <Text strong>Agrupar por</Text>
+            <Select
+              value={agrupar}
+              onChange={setAgrupar}
+              style={{ width: '100%', marginTop: 6 }}
+              options={[
+                { value: 'sede', label: 'Sede' },
+                { value: 'piso', label: 'Piso' },
+                { value: 'responsable', label: 'Responsable' },
+                { value: 'lista', label: 'Lista' },
+              ]}
+            />
+          </div>
+          <div>
+            <Text strong>Desde</Text>
+            <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} style={{ marginTop: 6 }} />
+          </div>
+          <div>
+            <Text strong>Hasta</Text>
+            <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} style={{ marginTop: 6 }} />
+          </div>
+        </div>
+        <Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+          Periodo por defecto: últimos 30 días. Umbral de cumplimiento aceptable: 90 %.
+        </Paragraph>
+      </Card>
 
       {nc && (
-        <section className="card">
-          <h2>No conformidades</h2>
-          <p>
-            {nc.abiertas} abiertas · {nc.vencidas} vencidas · total {nc.total} · tiempo promedio de cierre {nc.dias_promedio_cierre ?? '—'}{' '}
-            días
-          </p>
-        </section>
+        <div className="grid cols-4" style={{ marginBottom: 16 }}>
+          <Card size="small">
+            <Statistic title="NC abiertas" value={nc.abiertas} />
+          </Card>
+          <Card size="small">
+            <Statistic title="NC vencidas" value={nc.vencidas} valueStyle={{ color: nc.vencidas > 0 ? '#C0352B' : undefined }} />
+          </Card>
+          <Card size="small">
+            <Statistic title="NC total" value={nc.total} />
+          </Card>
+          <Card size="small">
+            <Statistic title="Promedio cierre (días)" value={nc.dias_promedio_cierre ?? '—'} />
+          </Card>
+        </div>
       )}
 
-      <section className="card">
-        <h2>Reincidencias (3+ NC)</h2>
-        {reinc.length === 0 ? (
-          <p className="muted">Sin reincidencias.</p>
-        ) : (
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Área</th>
-                <th>Ítem</th>
-                <th>NC</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reinc.map((r, i) => (
-                <tr key={i}>
-                  <td>{r.area}</td>
-                  <td>{r.texto}</td>
-                  <td>{r.nc_total}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+      {cumpl && (
+        <Card
+          title="Cumplimiento"
+          style={{ marginBottom: 16 }}
+          extra={
+            <Space>
+              <Text strong style={{ fontSize: 18 }}>
+                {cumpl.promedio_pct} %
+              </Text>
+              <Tag color={cumpl.promedio_pct >= 90 ? 'success' : 'error'}>{cumpl.promedio_pct >= 90 ? 'Aceptable' : 'Bajo umbral'}</Tag>
+            </Space>
+          }
+        >
+          <Table
+            rowKey={(r) => r.grupo}
+            dataSource={cumpl.grupos}
+            pagination={false}
+            size="middle"
+            locale={{ emptyText: <Empty description="Sin datos de cumplimiento" /> }}
+            columns={[
+              { title: 'Grupo', dataIndex: 'grupo' },
+              { title: 'Cumple', dataIndex: 'cumplen', width: 110 },
+              { title: 'No cumple', dataIndex: 'no_cumplen', width: 120 },
+              { title: '%', dataIndex: 'pct', width: 100, render: (v: number | null) => `${v ?? 100} %` },
+            ]}
+          />
+        </Card>
+      )}
+
+      <Card title="Reincidencias (3+ NC)">
+        <Table
+          rowKey={(r, i) => `${r.area}-${r.texto}-${i}`}
+          dataSource={reinc}
+          pagination={false}
+          size="middle"
+          locale={{ emptyText: <Empty description="Sin reincidencias en el periodo." /> }}
+          columns={[
+            { title: 'Área', dataIndex: 'area', width: 180 },
+            { title: 'Ítem', dataIndex: 'texto' },
+            { title: 'NC', dataIndex: 'nc_total', width: 90 },
+          ]}
+        />
+      </Card>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Card, Input, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { get, post, patch, ApiError } from '../api';
 import type { UsuarioAdmin, Sede } from '../types';
 
@@ -12,6 +13,7 @@ interface EdicionUsuario {
   password: string;
   sedes: number[];
 }
+const { Title, Text } = Typography;
 
 export function AdminUsuarios() {
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
@@ -111,183 +113,172 @@ export function AdminUsuarios() {
     }
   }
 
+  const roles = [
+    { value: 'operador', label: 'Operador' },
+    { value: 'supervisor', label: 'Supervisor' },
+    { value: 'admin', label: 'Administrador' },
+  ];
+  const cargos = [
+    { value: '', label: '—' },
+    { value: 'aseo', label: 'Aseo' },
+    { value: 'porteria', label: 'Portería' },
+  ];
+
   return (
     <div>
-      <h1>Admin: usuarios y roles</h1>
-      {error && (
-        <div className="error" role="alert">
-          {error}
+      <div className="page-header">
+        <div>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            Admin: usuarios y roles
+          </Title>
+          <Text type="secondary">Gestiona acceso, roles, cargos y sedes asignadas.</Text>
         </div>
-      )}
-      {mensaje && (
-        <div className="ok-msg" role="status">
-          {mensaje}
-        </div>
-      )}
+      </div>
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+      {mensaje && <Alert type="success" showIcon message={mensaje} style={{ marginBottom: 16 }} />}
 
-      <section className="card">
-        <h2>Usuarios</h2>
-        <div className="tabla-scroll">
-          <table className="tabla">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Correo</th>
-                <th>Rol</th>
-                <th>Cargo</th>
-                <th>Sedes</th>
-                <th>Estado</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {usuarios.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.nombre}</td>
-                  <td>{u.email}</td>
-                  <td>
-                    <select value={u.rol} onChange={(e) => cambiarRol(u, e.target.value)}>
-                      <option value="operador">Operador</option>
-                      <option value="supervisor">Supervisor</option>
-                      <option value="admin">Administrador</option>
-                    </select>
-                  </td>
-                  <td>{u.cargo ?? '—'}</td>
-                  <td className="muted">{u.sedes ?? ''}</td>
-                  <td>{u.activo ? 'Activo' : 'Inactivo'}</td>
-                  <td>
-                    <button className="btn outline sm" onClick={() => abrirEdicion(u)}>
-                      Editar
-                    </button>{' '}
-                    <button className="btn outline sm" onClick={() => toggleActivo(u)}>
-                      {u.activo ? 'Desactivar' : 'Activar'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <Card title="Usuarios" style={{ marginBottom: 16 }}>
+        <Table
+          rowKey="id"
+          dataSource={usuarios}
+          pagination={false}
+          size="middle"
+          scroll={{ x: 900 }}
+          columns={[
+            { title: 'Nombre', dataIndex: 'nombre' },
+            { title: 'Correo', dataIndex: 'email' },
+            {
+              title: 'Rol',
+              dataIndex: 'rol',
+              render: (_: unknown, u: UsuarioAdmin) => (
+                <Select value={u.rol} onChange={(v) => cambiarRol(u, v)} options={roles} style={{ width: 150 }} />
+              ),
+            },
+            { title: 'Cargo', dataIndex: 'cargo', render: (v: string | null) => v || '—' },
+            { title: 'Sedes', dataIndex: 'sedes', render: (v: string | null) => <Text type="secondary">{v ?? ''}</Text> },
+            { title: 'Estado', dataIndex: 'activo', render: (v: number) => (v ? <Tag color="success">Activo</Tag> : <Tag>Inactivo</Tag>) },
+            {
+              title: 'Acciones',
+              key: 'acciones',
+              render: (_: unknown, u: UsuarioAdmin) => (
+                <Space wrap>
+                  <Button onClick={() => abrirEdicion(u)}>Editar</Button>
+                  <Button onClick={() => toggleActivo(u)}>{u.activo ? 'Desactivar' : 'Activar'}</Button>
+                </Space>
+              ),
+            },
+          ]}
+        />
+      </Card>
 
       {edit && (
-        <section className="card">
-          <h2>Editar usuario</h2>
+        <Card title="Editar usuario" style={{ marginBottom: 16 }}>
           <div className="grid cols-2">
             <div>
-              <label>Nombre</label>
-              <input value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} />
+              <Text strong>Nombre</Text>
+              <Input value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} style={{ marginTop: 6 }} />
             </div>
             <div>
-              <label>Correo</label>
-              <input type="email" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} />
-            </div>
-            <div>
-              <label>Rol</label>
-              <select value={edit.rol} onChange={(e) => setEdit({ ...edit, rol: e.target.value })}>
-                <option value="operador">Operador</option>
-                <option value="supervisor">Supervisor</option>
-                <option value="admin">Administrador</option>
-              </select>
-            </div>
-            <div>
-              <label>Cargo</label>
-              <select value={edit.cargo} onChange={(e) => setEdit({ ...edit, cargo: e.target.value })}>
-                <option value="">—</option>
-                <option value="aseo">Aseo</option>
-                <option value="porteria">Portería</option>
-              </select>
-            </div>
-            <div>
-              <label>Nueva contraseña (opcional, mín. 8)</label>
-              <input
-                type="password"
-                value={edit.password}
-                onChange={(e) => setEdit({ ...edit, password: e.target.value })}
-                autoComplete="new-password"
+              <Text strong>Correo</Text>
+              <Input
+                type="email"
+                value={edit.email}
+                onChange={(e) => setEdit({ ...edit, email: e.target.value })}
+                style={{ marginTop: 6 }}
               />
             </div>
             <div>
-              <label>
-                <input type="checkbox" checked={edit.activo} onChange={(e) => setEdit({ ...edit, activo: e.target.checked })} /> Activo
-              </label>
+              <Text strong>Rol</Text>
+              <Select
+                value={edit.rol}
+                onChange={(v) => setEdit({ ...edit, rol: v })}
+                options={roles}
+                style={{ width: '100%', marginTop: 6 }}
+              />
+            </div>
+            <div>
+              <Text strong>Cargo</Text>
+              <Select
+                value={edit.cargo}
+                onChange={(v) => setEdit({ ...edit, cargo: v })}
+                options={cargos}
+                style={{ width: '100%', marginTop: 6 }}
+              />
+            </div>
+            <div>
+              <Text strong>Nueva contraseña (opcional, mín. 8)</Text>
+              <Input.Password
+                value={edit.password}
+                onChange={(e) => setEdit({ ...edit, password: e.target.value })}
+                autoComplete="new-password"
+                style={{ marginTop: 6 }}
+              />
+            </div>
+            <div>
+              <Text strong>Activo</Text>
+              <div style={{ marginTop: 10 }}>
+                <Switch checked={edit.activo} onChange={(v) => setEdit({ ...edit, activo: v })} />
+              </div>
             </div>
           </div>
-          <label>Sedes</label>
-          <select
-            multiple
-            value={edit.sedes.map(String)}
-            onChange={(e) => setEdit({ ...edit, sedes: [...e.target.selectedOptions].map((o) => Number(o.value)) })}
-          >
-            {sedes.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nombre}
-              </option>
-            ))}
-          </select>
-          <div className="acciones">
-            <button className="btn" onClick={guardarEdicion}>
-              Guardar cambios
-            </button>
-            <button className="btn outline" onClick={() => setEdit(null)}>
-              Cancelar
-            </button>
+          <div style={{ marginTop: 14 }}>
+            <Text strong>Sedes</Text>
+            <Select
+              mode="multiple"
+              value={edit.sedes}
+              onChange={(v) => setEdit({ ...edit, sedes: v })}
+              options={sedes.map((s) => ({ value: s.id, label: s.nombre }))}
+              style={{ width: '100%', marginTop: 6 }}
+              placeholder="Selecciona sedes"
+            />
           </div>
-        </section>
+          <Space wrap style={{ marginTop: 16 }}>
+            <Button type="primary" onClick={guardarEdicion}>
+              Guardar cambios
+            </Button>
+            <Button onClick={() => setEdit(null)}>Cancelar</Button>
+          </Space>
+        </Card>
       )}
 
-      <section className="card">
-        <h2>Crear usuario</h2>
+      <Card title="Crear usuario">
         <div className="grid cols-2">
           <div>
-            <label>Nombre</label>
-            <input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} />
+            <Text strong>Nombre</Text>
+            <Input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} style={{ marginTop: 6 }} />
           </div>
           <div>
-            <label>Correo</label>
-            <input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+            <Text strong>Correo</Text>
+            <Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={{ marginTop: 6 }} />
           </div>
           <div>
-            <label>Contraseña</label>
-            <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+            <Text strong>Contraseña</Text>
+            <Input.Password value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={{ marginTop: 6 }} />
           </div>
           <div>
-            <label>Rol</label>
-            <select value={f.rol} onChange={(e) => setF({ ...f, rol: e.target.value })}>
-              <option value="operador">Operador</option>
-              <option value="supervisor">Supervisor</option>
-              <option value="admin">Administrador</option>
-            </select>
+            <Text strong>Rol</Text>
+            <Select value={f.rol} onChange={(v) => setF({ ...f, rol: v })} options={roles} style={{ width: '100%', marginTop: 6 }} />
           </div>
           <div>
-            <label>Cargo</label>
-            <select value={f.cargo} onChange={(e) => setF({ ...f, cargo: e.target.value })}>
-              <option value="">—</option>
-              <option value="aseo">Aseo</option>
-              <option value="porteria">Portería</option>
-            </select>
+            <Text strong>Cargo</Text>
+            <Select value={f.cargo} onChange={(v) => setF({ ...f, cargo: v })} options={cargos} style={{ width: '100%', marginTop: 6 }} />
           </div>
           <div>
-            <label>Sedes</label>
-            <select
-              multiple
-              value={f.sedes.map(String)}
-              onChange={(e) => setF({ ...f, sedes: [...e.target.selectedOptions].map((o) => Number(o.value)) })}
-            >
-              {sedes.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nombre}
-                </option>
-              ))}
-            </select>
+            <Text strong>Sedes</Text>
+            <Select
+              mode="multiple"
+              value={f.sedes}
+              onChange={(v) => setF({ ...f, sedes: v })}
+              options={sedes.map((s) => ({ value: s.id, label: s.nombre }))}
+              style={{ width: '100%', marginTop: 6 }}
+              placeholder="Selecciona sedes"
+            />
           </div>
         </div>
-        <div className="acciones">
-          <button className="btn" onClick={crear}>
-            Crear usuario
-          </button>
-        </div>
-      </section>
+        <Button type="primary" style={{ marginTop: 16 }} onClick={crear}>
+          Crear usuario
+        </Button>
+      </Card>
     </div>
   );
 }

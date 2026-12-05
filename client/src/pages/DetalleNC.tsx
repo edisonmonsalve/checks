@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { Alert, Button, Card, Input, Select, Space, Spin, Tag, Typography } from 'antd';
+import { UploadOutlined } from '@ant-design/icons';
 import { get, post, patch, subirArchivo, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { EvidenciaImg } from '../components/EvidenciaImg';
 import type { NCDetalle, UsuarioAdmin } from '../types';
 
+const { Title, Text, Paragraph } = Typography;
 const hoy = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
@@ -15,11 +18,10 @@ export function DetalleNC() {
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // form acción
   const [tipo, setTipo] = useState<'correctiva' | 'preventiva'>('correctiva');
   const [causa, setCausa] = useState('');
   const [accion, setAccion] = useState('');
-  const [responsable, setResponsable] = useState<number | ''>('');
+  const [responsable, setResponsable] = useState<number | undefined>();
   const [limite, setLimite] = useState(hoy());
   const [verif, setVerif] = useState<Record<number, string>>({});
 
@@ -27,7 +29,6 @@ export function DetalleNC() {
     try {
       setNC(await get<NCDetalle>(`/no-conformidades/${id}`));
     } catch (e) {
-      // RF-30
       setError(e instanceof ApiError ? e.message : 'No se pudo cargar');
     }
   }, [id]);
@@ -42,11 +43,11 @@ export function DetalleNC() {
   }, []);
 
   async function crearAccion() {
-    if (responsable === '') return;
+    if (!responsable) return;
     setBusy(true);
     setError('');
     try {
-      await post(`/no-conformidades/${id}/acpm`, { tipo, causa_raiz: causa, accion, responsable_id: responsable, fecha_limite: limite }); // RF-32
+      await post(`/no-conformidades/${id}/acpm`, { tipo, causa_raiz: causa, accion, responsable_id: responsable, fecha_limite: limite });
       setCausa('');
       setAccion('');
       await cargar();
@@ -63,7 +64,6 @@ export function DetalleNC() {
       await patch(`/acpm/${aid}`, { estado });
       await cargar();
     } catch (e) {
-      // RF-34 solo responsable
       setError(e instanceof ApiError ? e.message : 'No se pudo cambiar el estado');
     }
   }
@@ -86,27 +86,45 @@ export function DetalleNC() {
       setVerif({ ...verif, [aid]: '' });
       await cargar();
     } catch (e) {
-      // RF-35
       setError(e instanceof ApiError ? e.message : 'No se pudo verificar');
     }
   }
 
-  if (!nc) return <div className="cargando">Cargando…</div>;
+  if (!nc && !error)
+    return (
+      <div style={{ padding: 48, textAlign: 'center' }}>
+        <Spin size="large" />
+      </div>
+    );
+  if (!nc) return <Alert type="error" showIcon message={error || 'No se pudo cargar'} />;
 
   return (
     <div>
-      <h1>No conformidad · Plan de acción</h1>
-      <div className="card">
-        <div className="acciones">
-          {nc.critica ? <span className="badge nc">Crítica</span> : null}
-          <span className={`badge ${nc.estado === 'cerrada' ? 'ok' : 'info'}`}>{nc.estado}</span>
+      <div className="page-header">
+        <div>
+          <Title level={2} style={{ marginBottom: 4 }}>
+            No conformidad · Plan de acción
+          </Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            {nc.area} · {nc.sede}
+          </Paragraph>
         </div>
-        <div style={{ margin: '6px 0' }}>{nc.texto}</div>
-        <div className="muted">
-          {nc.area} · {nc.sede}
-        </div>
-        {nc.observacion && <div className="muted">Obs: {nc.observacion}</div>}
-        <div className="muted">{nc.evidencias_origen.length} foto(s) de origen</div>
+        <Space wrap>
+          {nc.critica ? <Tag color="error">Crítica</Tag> : <Tag>No crítica</Tag>}
+          <Tag color={nc.estado === 'cerrada' ? 'success' : nc.estado === 'en_ejecucion' ? 'processing' : 'warning'}>{nc.estado}</Tag>
+        </Space>
+      </div>
+
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}
+
+      <Card style={{ marginBottom: 16 }}>
+        <Paragraph style={{ fontSize: 15 }}>{nc.texto}</Paragraph>
+        {nc.observacion && (
+          <Paragraph type="secondary">
+            <Text strong>Observación:</Text> {nc.observacion}
+          </Paragraph>
+        )}
+        <Text type="secondary">{nc.evidencias_origen.length} foto(s) de origen</Text>
         {nc.evidencias_origen.length > 0 && (
           <div className="galeria-evidencias">
             {nc.evidencias_origen.map((e) => (
@@ -114,36 +132,38 @@ export function DetalleNC() {
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
-      {error && (
-        <div className="error" role="alert">
-          {error}
-        </div>
-      )}
-
-      <h2>Acciones (ACPM)</h2>
+      <Title level={4} style={{ marginBottom: 12 }}>
+        Acciones (ACPM)
+      </Title>
       {nc.acciones.length === 0 ? (
-        <p className="muted">Sin acciones.</p>
+        <Card>
+          <Text type="secondary">Sin acciones registradas.</Text>
+        </Card>
       ) : (
-        <ul className="lista">
+        <div className="lista-cards">
           {nc.acciones.map((a) => {
             const esResponsable = a.responsable_id === usuario?.id;
             return (
-              <li key={a.id} className="card">
-                <div className="acciones">
-                  <span className="badge info">{a.tipo}</span>
-                  <span className={`badge ${a.estado === 'verificada' ? 'ok' : 'info'}`}>{a.estado}</span>
-                  {a.vencida ? <span className="badge nc">Vencida</span> : null}
-                </div>
-                <div style={{ margin: '6px 0' }}>
-                  <strong>{a.accion}</strong>
-                </div>
-                <div className="muted">Causa raíz: {a.causa_raiz}</div>
-                <div className="muted">
+              <Card key={a.id} size="small">
+                <Space size={[6, 6]} wrap style={{ marginBottom: 8 }}>
+                  <Tag color="blue">{a.tipo}</Tag>
+                  <Tag color={a.estado === 'verificada' ? 'success' : a.estado === 'ejecutada' ? 'processing' : 'default'}>{a.estado}</Tag>
+                  {a.vencida ? <Tag color="error">Vencida</Tag> : null}
+                </Space>
+                <Paragraph style={{ marginBottom: 4 }}>
+                  <Text strong>{a.accion}</Text>
+                </Paragraph>
+                <Text type="secondary" style={{ display: 'block' }}>
+                  Causa raíz: {a.causa_raiz}
+                </Text>
+                <Text type="secondary" style={{ display: 'block' }}>
                   Responsable: {a.responsable} · Límite: {a.fecha_limite}
-                </div>
-                <div className="muted">{a.evidencias.length} evidencia(s) de cierre</div>
+                </Text>
+                <Text type="secondary" style={{ display: 'block' }}>
+                  {a.evidencias.length} evidencia(s) de cierre
+                </Text>
                 {a.evidencias.length > 0 && (
                   <div className="galeria-evidencias">
                     {a.evidencias.map((e) => (
@@ -151,91 +171,108 @@ export function DetalleNC() {
                     ))}
                   </div>
                 )}
-                {a.verificacion_eficacia && <div className="muted">Verificación: {a.verificacion_eficacia}</div>}
+                {a.verificacion_eficacia && (
+                  <Paragraph style={{ marginTop: 8, marginBottom: 0 }}>
+                    <Text strong>Verificación:</Text> {a.verificacion_eficacia}
+                  </Paragraph>
+                )}
 
                 {esResponsable && a.estado !== 'verificada' && nc.estado !== 'cerrada' && (
-                  <div className="acciones">
-                    {a.estado === 'abierta' && (
-                      <button className="btn outline sm" onClick={() => cambiarEstado(a.id, 'en_ejecucion')}>
-                        En ejecución
-                      </button>
-                    )}
+                  <Space wrap style={{ marginTop: 12 }}>
+                    {a.estado === 'abierta' && <Button onClick={() => cambiarEstado(a.id, 'en_ejecucion')}>En ejecución</Button>}
                     {(a.estado === 'abierta' || a.estado === 'en_ejecucion') && (
-                      <label className="btn outline sm" style={{ cursor: 'pointer' }}>
-                        Subir evidencia
+                      <>
                         <input
+                          id={`ev-${a.id}`}
                           type="file"
                           accept="image/jpeg,image/png"
                           hidden
-                          onChange={(e) => subirEvidencia(a.id, e.target.files?.[0])}
+                          onChange={(e) => {
+                            void subirEvidencia(a.id, e.target.files?.[0]);
+                            e.currentTarget.value = '';
+                          }}
                         />
-                      </label>
+                        <Button icon={<UploadOutlined />} onClick={() => document.getElementById(`ev-${a.id}`)?.click()}>
+                          Subir evidencia
+                        </Button>
+                      </>
                     )}
                     {(a.estado === 'en_ejecucion' || a.estado === 'abierta') && a.evidencias.length > 0 && (
-                      <button className="btn sm" onClick={() => cambiarEstado(a.id, 'ejecutada')}>
+                      <Button type="primary" onClick={() => cambiarEstado(a.id, 'ejecutada')}>
                         Marcar ejecutada
-                      </button>
+                      </Button>
                     )}
-                  </div>
+                  </Space>
                 )}
 
                 {esSupervisor && a.estado === 'ejecutada' && nc.estado !== 'cerrada' && a.responsable_id !== usuario?.id && (
-                  <div style={{ marginTop: 8 }}>
-                    <label htmlFor={`v${a.id}`}>Nota de eficacia (obligatoria)</label>
-                    <input
-                      id={`v${a.id}`}
+                  <div style={{ marginTop: 16 }}>
+                    <Text strong>Nota de eficacia (obligatoria)</Text>
+                    <Input
                       value={verif[a.id] ?? ''}
                       onChange={(e) => setVerif({ ...verif, [a.id]: e.target.value })}
-                      minLength={5}
+                      style={{ marginTop: 6, marginBottom: 8 }}
+                      placeholder="Describe la verificación de eficacia"
                     />
-                    <div className="acciones">
-                      <button className="btn sm" disabled={(verif[a.id] ?? '').trim().length < 5} onClick={() => verificar(a.id)}>
-                        Verificar
-                      </button>
-                    </div>
+                    <Button type="primary" disabled={(verif[a.id] ?? '').trim().length < 5} onClick={() => verificar(a.id)}>
+                      Verificar
+                    </Button>
                   </div>
                 )}
-              </li>
+              </Card>
             );
           })}
-        </ul>
+        </div>
       )}
 
       {esSupervisor && nc.estado !== 'cerrada' && (
-        <section className="card">
-          <h3>Nueva acción</h3>
-          <label>Tipo</label>
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as 'correctiva' | 'preventiva')}>
-            <option value="correctiva">Correctiva</option>
-            <option value="preventiva">Preventiva</option>
-          </select>
-          <label htmlFor="causa">Causa raíz</label>
-          <textarea id="causa" value={causa} onChange={(e) => setCausa(e.target.value)} minLength={3} />
-          <label htmlFor="accion">Acción</label>
-          <textarea id="accion" value={accion} onChange={(e) => setAccion(e.target.value)} minLength={3} />
-          <label>Responsable</label>
-          <select value={responsable} onChange={(e) => setResponsable(Number(e.target.value))}>
-            <option value="">—</option>
-            {usuarios
-              .filter((u) => u.activo)
-              .map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.nombre}
-                </option>
-              ))}
-          </select>
-          <label htmlFor="limite">Fecha límite</label>
-          <input id="limite" type="date" value={limite} onChange={(e) => setLimite(e.target.value)} />
-          <div className="acciones">
-            <button
-              className="btn"
-              disabled={busy || causa.trim().length < 3 || accion.trim().length < 3 || responsable === ''}
-              onClick={crearAccion}
-            >
-              Crear acción
-            </button>
+        <Card title="Nueva acción" style={{ marginTop: 16 }}>
+          <div className="grid cols-2">
+            <div>
+              <Text strong>Tipo</Text>
+              <Select
+                value={tipo}
+                onChange={setTipo}
+                style={{ width: '100%', marginTop: 6 }}
+                options={[
+                  { value: 'correctiva', label: 'Correctiva' },
+                  { value: 'preventiva', label: 'Preventiva' },
+                ]}
+              />
+            </div>
+            <div>
+              <Text strong>Responsable</Text>
+              <Select
+                value={responsable}
+                onChange={setResponsable}
+                placeholder="Selecciona responsable"
+                style={{ width: '100%', marginTop: 6 }}
+                options={usuarios.filter((u) => u.activo).map((u) => ({ value: u.id, label: u.nombre }))}
+              />
+            </div>
           </div>
-        </section>
+          <div style={{ marginTop: 14 }}>
+            <Text strong>Causa raíz</Text>
+            <Input.TextArea value={causa} onChange={(e) => setCausa(e.target.value)} rows={3} style={{ marginTop: 6 }} />
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <Text strong>Acción</Text>
+            <Input.TextArea value={accion} onChange={(e) => setAccion(e.target.value)} rows={3} style={{ marginTop: 6 }} />
+          </div>
+          <div style={{ marginTop: 14, maxWidth: 260 }}>
+            <Text strong>Fecha límite</Text>
+            <Input type="date" value={limite} onChange={(e) => setLimite(e.target.value)} style={{ marginTop: 6 }} />
+          </div>
+          <Button
+            type="primary"
+            style={{ marginTop: 16 }}
+            loading={busy}
+            disabled={causa.trim().length < 3 || accion.trim().length < 3 || !responsable}
+            onClick={crearAccion}
+          >
+            Crear acción
+          </Button>
+        </Card>
       )}
     </div>
   );
