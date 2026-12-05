@@ -194,6 +194,14 @@ export function NoCumpleEvidencia() {
         <Paragraph type="secondary" style={{ marginTop: 0 }}>
           Toma una foto o selecciona una imagen (JPG/PNG, máx. 5 MB). Se exige al menos una para finalizar.
         </Paragraph>
+        {evidencias.length === 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            message="Falta evidencia: agrega al menos una foto antes de finalizar el chequeo."
+            style={{ marginBottom: 12 }}
+          />
+        )}
         <input
           ref={fileRef}
           id="foto"

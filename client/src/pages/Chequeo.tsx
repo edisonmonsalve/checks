@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { Alert, Button, Card, Checkbox, Input, Modal, Progress, Space, Spin, Tag, Typography } from 'antd';
 import { CheckCircleFilled, CloseCircleFilled, MinusCircleFilled } from '@ant-design/icons';
@@ -205,7 +205,7 @@ export function Chequeo() {
                 disabled={!editable}
                 onClick={() => responder(it, 'NA')}
               >
-                <MinusCircleFilled /> N/A
+                <MinusCircleFilled /> No aplica
               </button>
             </div>
 
@@ -248,11 +248,11 @@ export function Chequeo() {
             Confirmo que recorrí todos los pisos/áreas y que la información registrada es verídica.
           </Checkbox>
           <div>
-            <Text strong>Nombre / firma del responsable *</Text>
+            <Text strong>Firma (nombre completo del responsable) *</Text>
             <Input
               value={firmaNombre}
               onChange={(e) => setFirmaNombre(e.target.value)}
-              placeholder="Nombre completo"
+              placeholder="Escribe tu nombre completo"
               style={{ marginTop: 6 }}
             />
           </div>

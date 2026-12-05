@@ -91,7 +91,7 @@ export function DetalleInspeccion() {
           <Card key={it.item_id} size="small" className={`item ${it.resultado ?? ''}`}>
             <Text type="secondary">
               {it.area}
-              {it.critico ? ' Â· CrÃ­tico' : ''}
+              {it.critico ? ' · Crítico' : ''}
             </Text>
             <Paragraph style={{ margin: '6px 0 4px' }}>{it.texto}</Paragraph>
             {it.horario && (
@@ -106,7 +106,7 @@ export function DetalleInspeccion() {
             )}
             <Space wrap size={[6, 6]}>
               <Tag color={it.resultado === 'C' ? 'success' : it.resultado === 'NC' ? 'error' : 'default'}>
-                {it.resultado === 'C' ? 'âœ” Cumple' : it.resultado === 'NC' ? 'âœ˜ No cumple' : 'â€” N/A'}
+                {it.resultado === 'C' ? '✔ Cumple' : it.resultado === 'NC' ? '✘ No cumple' : '— N/A'}
               </Tag>
               {it.evidencias.length > 0 && <Tag color="blue">{it.evidencias.length} evidencia(s)</Tag>}
             </Space>
