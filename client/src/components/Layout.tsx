@@ -1,57 +1,56 @@
-import { NavLink, Outlet } from 'react-router-dom';
+﻿import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Layout as AntLayout, Button, Space, Typography } from 'antd';
+import { LogoutOutlined } from '@ant-design/icons';
 import { useAuth } from '../auth';
+
+const { Header, Content } = AntLayout;
 
 export function Layout() {
   const { usuario, esSupervisor, esAdmin, logout } = useAuth();
+  const location = useLocation();
+
+  const links = [
+    { to: '/', label: 'Inicio', show: true, end: true },
+    { to: '/no-conformidades', label: 'No conformidades', show: esSupervisor },
+    { to: '/reportes', label: 'Reportes', show: esSupervisor },
+    { to: '/admin/listas', label: 'Listas', show: esAdmin },
+    { to: '/admin/sedes', label: 'Sedes', show: esAdmin },
+    { to: '/admin/usuarios', label: 'Usuarios', show: esAdmin },
+  ].filter((l) => l.show);
+
+  const isActive = (to: string, end?: boolean) => (end ? location.pathname === to : location.pathname.startsWith(to));
+
   return (
-    <div className="app">
-      <header className="topbar">
+    <AntLayout className="app-shell">
+      <Header className="app-header">
         <div className="brand">
-          <img src="/icon.svg" alt="" width={28} height={28} />
-          <span>Auditorías</span>
+          <img src="/icon.svg" alt="" width={30} height={30} />
+          <div className="brand-text">
+            <span className="brand-name">DISCOL</span>
+            <span className="brand-sub">Auditorías y cierre</span>
+          </div>
         </div>
-        <div className="topbar-right">
-          <span className="usuario">{usuario?.nombre}</span>
-          <button className="btn ghost sm" onClick={logout}>
+        <Space size={12} className="topbar-right">
+          <Typography.Text className="usuario" ellipsis>
+            {usuario?.nombre}
+          </Typography.Text>
+          <Button type="text" icon={<LogoutOutlined />} onClick={logout} className="btn-salir">
             Salir
-          </button>
-        </div>
-      </header>
+          </Button>
+        </Space>
+      </Header>
 
-      <main className="contenido">
-        <Outlet />
-      </main>
-
-      <nav className="tabs" aria-label="Navegación">
-        <NavLink to="/" end className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
-          Inicio
-        </NavLink>
-        {esSupervisor && (
-          <NavLink to="/no-conformidades" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
-            No conformidades
+      <nav className="app-nav" aria-label="Navegación principal">
+        {links.map((l) => (
+          <NavLink key={l.to} to={l.to} end={l.end} className={() => (isActive(l.to, l.end) ? 'nav-link activa' : 'nav-link')}>
+            {l.label}
           </NavLink>
-        )}
-        {esSupervisor && (
-          <NavLink to="/reportes" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
-            Reportes
-          </NavLink>
-        )}
-        {esAdmin && (
-          <NavLink to="/admin/listas" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
-            Listas
-          </NavLink>
-        )}
-        {esAdmin && (
-          <NavLink to="/admin/sedes" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
-            Sedes
-          </NavLink>
-        )}
-        {esAdmin && (
-          <NavLink to="/admin/usuarios" className={({ isActive }) => (isActive ? 'tab activa' : 'tab')}>
-            Usuarios
-          </NavLink>
-        )}
+        ))}
       </nav>
-    </div>
+
+      <Content className="contenido">
+        <Outlet />
+      </Content>
+    </AntLayout>
   );
 }

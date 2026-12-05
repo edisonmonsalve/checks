@@ -1,26 +1,24 @@
-import { useState, type FormEvent } from 'react';
+﻿import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+import { LockOutlined, MailOutlined } from '@ant-design/icons';
 import { useAuth } from '../auth';
 import { ApiError } from '../api';
 
 export function Login() {
   const { usuario, login } = useAuth();
   const loc = useLocation();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   if (usuario) return <Navigate to={(loc.state as { from?: string })?.from ?? '/'} replace />;
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onFinish(values: { email: string; password: string }) {
     setError('');
     setBusy(true);
     try {
-      await login(email.trim(), password);
+      await login(values.email.trim(), values.password);
     } catch (err) {
-      // RF-01: mensaje genérico, no revela qué dato falló.
       setError(err instanceof ApiError ? err.message : 'Credenciales inválidas');
     } finally {
       setBusy(false);
@@ -29,45 +27,51 @@ export function Login() {
 
   return (
     <div className="login-wrap">
-      <form className="login-card" onSubmit={onSubmit}>
-        <div className="brand">
-          <img src="/icon.svg" alt="" width={36} height={36} />
-          <span>DISCOL</span>
-        </div>
-        <h1>Auditorías y cierre de sede</h1>
-        <p className="muted" style={{ textAlign: 'center', marginTop: -8, marginBottom: 20 }}>
-          Ingresa con tu correo corporativo.
-        </p>
-        {error && (
-          <div className="error" role="alert">
-            {error}
+      <Card className="login-card" bordered={false}>
+        <div className="login-brand">
+          <img src="/icon.svg" alt="" width={44} height={44} />
+          <div>
+            <Typography.Title level={4} style={{ margin: 0, color: '#1565A0' }}>
+              DISCOL
+            </Typography.Title>
+            <Typography.Text type="secondary">Auditorías y cierre de sede</Typography.Text>
           </div>
-        )}
-        <label htmlFor="email">Correo</label>
-        <input
-          id="email"
-          type="email"
-          autoComplete="username"
-          placeholder="nombre@discol.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <label htmlFor="password">Contraseña</label>
-        <input
-          id="password"
-          type="password"
-          autoComplete="current-password"
-          placeholder="Tu contraseña"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-        <button className="btn btn-block" style={{ marginTop: 20 }} disabled={busy} type="submit">
-          {busy ? 'Entrando…' : 'Entrar'}
-        </button>
-        <p className="login-ayuda">Acceso para personal autorizado de DISCOL.</p>
-      </form>
+        </div>
+
+        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
+          Inicio de sesión
+        </Typography.Title>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>
+          Ingresa con tu correo corporativo.
+        </Typography.Paragraph>
+
+        {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+
+        <Form layout="vertical" onFinish={onFinish} requiredMark={false} size="large">
+          <Form.Item
+            label="Correo"
+            name="email"
+            rules={[
+              { required: true, message: 'Ingresa tu correo' },
+              { type: 'email', message: 'Ingresa un correo válido' },
+            ]}
+          >
+            <Input prefix={<MailOutlined />} placeholder="nombre@discol.com" autoComplete="username" />
+          </Form.Item>
+
+          <Form.Item label="Contraseña" name="password" rules={[{ required: true, message: 'Ingresa tu contraseña' }]}>
+            <Input.Password prefix={<LockOutlined />} placeholder="Tu contraseña" autoComplete="current-password" />
+          </Form.Item>
+
+          <Button type="primary" htmlType="submit" block loading={busy} size="large">
+            Entrar
+          </Button>
+        </Form>
+
+        <Typography.Paragraph type="secondary" style={{ marginTop: 20, marginBottom: 0, textAlign: 'center', fontSize: 13 }}>
+          Acceso para personal autorizado de DISCOL.
+        </Typography.Paragraph>
+      </Card>
     </div>
   );
 }

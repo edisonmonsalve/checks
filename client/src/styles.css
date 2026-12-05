@@ -702,3 +702,171 @@ textarea:disabled {
     flex: 1 1 auto;
   }
 }
+
+/* Ant Design + DISCOL layout */
+.app-shell {
+  min-height: 100vh;
+  background: var(--gris);
+}
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px;
+  height: 68px;
+  line-height: normal;
+  background: var(--azul);
+  box-shadow: 0 2px 8px rgba(8, 14, 30, 0.14);
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.brand-name {
+  font-family: 'Archivo', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+.brand-sub {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 500;
+}
+.app-header .usuario {
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 220px;
+}
+.btn-salir {
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  height: 38px;
+}
+.btn-salir:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.7) !important;
+}
+.app-nav {
+  position: sticky;
+  top: 68px;
+  z-index: 19;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  background: #fff;
+  border-bottom: 1px solid var(--borde-suave);
+  padding: 10px 24px;
+  box-shadow: 0 2px 8px rgba(8, 14, 30, 0.03);
+}
+.nav-link {
+  flex: 0 0 auto;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all var(--transicion);
+}
+.nav-link:hover {
+  background: #f3f6f9;
+  color: var(--azul-oscuro);
+}
+.nav-link.activa {
+  background: var(--azul-suave);
+  color: var(--azul);
+  font-weight: 700;
+}
+.ant-layout-content.contenido {
+  flex: 1;
+  padding: 28px 24px 40px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* AntD headings use Archivo */
+h1,
+h2,
+h3,
+h4,
+h5,
+.ant-typography,
+.ant-card-head-title,
+.ant-modal-title,
+.ant-table-thead > tr > th {
+  font-family: 'Archivo', 'Inter', sans-serif;
+}
+.ant-card {
+  box-shadow: var(--sombra);
+  border-color: var(--borde-suave);
+}
+.ant-btn-primary {
+  box-shadow: none;
+}
+.ant-table-wrapper .ant-table {
+  border-radius: 10px;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.page-header > div:first-child {
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .app-header {
+    padding: 0 16px;
+    height: 64px;
+  }
+  .app-nav {
+    top: 64px;
+    padding: 8px 12px;
+  }
+  .ant-layout-content.contenido {
+    padding: 20px 14px 32px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .app-header .usuario {
+    max-width: 110px;
+  }
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--borde-suave);
+}
+.login-card.ant-card {
+  max-width: 440px;
+  width: 100%;
+  border-radius: 20px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+}
+.login-card .ant-card-body {
+  padding: 32px;
+}
+@media (max-width: 480px) {
+  .login-card .ant-card-body {
+    padding: 24px;
+  }
+}

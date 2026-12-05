@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+﻿import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Spin } from 'antd';
 import { useAuth } from './auth';
 import { Layout } from './components/Layout';
 import { Login } from './pages/Login';
@@ -16,7 +17,12 @@ import { AdminUsuarios } from './pages/AdminUsuarios';
 function RequireAuth({ children, admin }: { children: React.ReactNode; admin?: boolean }) {
   const { usuario, cargando } = useAuth();
   const loc = useLocation();
-  if (cargando) return <div className="cargando">Cargando…</div>;
+  if (cargando)
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <Spin size="large" />
+      </div>
+    );
   if (!usuario) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   if (admin && usuario.rol !== 'admin') return <Navigate to="/" replace />;
   return <>{children}</>;
