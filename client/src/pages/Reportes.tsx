@@ -74,6 +74,8 @@ export function Reportes() {
           <div>
             <Text strong>Agrupar por</Text>
             <Select
+              showSearch
+              optionFilterProp="label"
               value={agrupar}
               onChange={setAgrupar}
               style={{ width: '100%', marginTop: 6 }}

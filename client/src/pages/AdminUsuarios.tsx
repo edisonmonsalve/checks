@@ -224,6 +224,8 @@ export function AdminUsuarios() {
           <div style={{ marginTop: 14 }}>
             <Text strong>Sedes</Text>
             <Select
+              showSearch
+              optionFilterProp="label"
               mode="multiple"
               value={edit.sedes}
               onChange={(v) => setEdit({ ...edit, sedes: v })}
@@ -266,6 +268,8 @@ export function AdminUsuarios() {
           <div>
             <Text strong>Sedes</Text>
             <Select
+              showSearch
+              optionFilterProp="label"
               mode="multiple"
               value={f.sedes}
               onChange={(v) => setF({ ...f, sedes: v })}
