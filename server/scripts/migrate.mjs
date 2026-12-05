@@ -1,6 +1,6 @@
-// Aplica las migraciones SQL pendientes y registra su checksum en schema_migrations.
+﻿// Aplica las migraciones SQL pendientes y registra su checksum en schema_migrations.
 // Uso:
-//   npm run migrate                # aplica pendientes
+//   npm run migrate                # aplica pendientes (en BD vacía aplica schema.sql y marca baseline)
 //   npm run migrate -- --dry-run   # muestra qué haría
 //   npm run migrate -- --baseline  # marca todas como aplicadas (esquema recién creado)
 import { createHash } from 'node:crypto';
@@ -13,17 +13,44 @@ const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
 const baseline = args.has('--baseline');
 const dir = fileURLToPath(new URL('../db/migrations', import.meta.url));
+const schemaPath = fileURLToPath(new URL('../db/schema.sql', import.meta.url));
+const dbName = process.env.DB_NAME ?? 'auditorias';
 
 const conn = await mysql.createConnection({
   host: process.env.DB_HOST ?? '127.0.0.1',
   port: Number(process.env.DB_PORT ?? 3306),
   user: process.env.DB_USER ?? 'root',
   password: process.env.DB_PASSWORD ?? '',
-  database: process.env.DB_NAME ?? 'auditorias',
   charset: 'utf8mb4',
   multipleStatements: true,
   timezone: process.env.DB_TIMEZONE ?? '-05:00',
 });
+
+await conn.query(`CREATE DATABASE IF NOT EXISTS \`${dbName.replace(/`/g, '``')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+await conn.query(`USE \`${dbName.replace(/`/g, '``')}\``);
+
+const [tablas] = await conn.query('SHOW TABLES');
+const bdVacia = tablas.length === 0;
+const archivos = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
+
+if (bdVacia) {
+  if (dryRun) {
+    console.log(`→ Base "${dbName}" vacía: se aplicaría db/schema.sql y se marcarían ${archivos.length} migración(es) como baseline.`);
+    await conn.end();
+    process.exit(0);
+  }
+  const schema = await readFile(schemaPath, 'utf8');
+  console.log(`→ Base "${dbName}" vacía: aplicando db/schema.sql…`);
+  await conn.query(schema);
+  for (const nombre of archivos) {
+    const sql = await readFile(join(dir, nombre), 'utf8');
+    const sha256 = createHash('sha256').update(sql).digest('hex');
+    await conn.query('INSERT IGNORE INTO schema_migrations (nombre, sha256) VALUES (?, ?)', [nombre, sha256]);
+  }
+  await conn.end();
+  console.log(`Esquema aplicado. ${archivos.length} migración(es) marcadas como baseline.`);
+  process.exit(0);
+}
 
 await conn.query(`
   CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -35,7 +62,6 @@ await conn.query(`
 
 const [filas] = await conn.query('SELECT nombre, sha256 FROM schema_migrations');
 const aplicadas = new Map(filas.map((f) => [f.nombre, f.sha256]));
-const archivos = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
 
 let pendientes = 0;
 let fallos = 0;

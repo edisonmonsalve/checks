@@ -13,16 +13,17 @@ API REST en **Express 5 + TypeScript** con **MariaDB** (`mysql2`), validación *
 ```bash
 npm ci
 cp .env.example .env
-npm run seed      # esquema base + admin + Sede Centro + 3 listas
+npm run migrate   # crea la BD si falta; si está vacía aplica schema.sql y marca migraciones
+npm run seed      # admin + Sede Centro + 3 listas (requiere ADMIN_EMAIL/ADMIN_PASSWORD)
 npm run dev       # http://localhost:3000/api/health
 ```
 
-En una base existente, aplica solo las migraciones pendientes:
+Comandos de migración:
 
 ```bash
-npm run migrate                # aplica db/migrations/*.sql y registra checksum
-npm run migrate -- --dry-run   # muestra pendientes sin ejecutar
-npm run migrate -- --baseline  # marca todo como aplicado tras crear el esquema desde cero
+npm run migrate                # instala/aplica lo pendiente
+npm run migrate -- --dry-run   # muestra qué haría
+npm run migrate -- --baseline  # marca migraciones como aplicadas (para una BD ya creada con schema.sql)
 ```
 
 ## Scripts

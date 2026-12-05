@@ -223,10 +223,10 @@ Prefijo `/api`. Todas salvo `POST /auth/login` y `GET /api/health` requieren Bea
 
 ## Base de datos y migraciones
 
-- `server/db/schema.sql` crea el esquema completo (`utf8mb4`). Después: `npm run seed`.
-- `server/db/migrations/20261204_revisiones.sql` para bases ya creadas (añade `ejecutada_por`, `vigente_key`, amplía `chk_verificador`).
-- `server/scripts/setup-db.mjs` aplica el esquema con `mysql2` (`multipleStatements`), sin cliente `mariadb` (se usa en CI).
-- `npm run migrate` aplica las migraciones pendientes, guarda su checksum en `schema_migrations` y detecta archivos modificados. Opciones: `--dry-run` y `--baseline` (marcar todo como aplicado tras crear el esquema desde cero).
+- `server/db/schema.sql` es el esquema completo (`utf8mb4`).
+- `npm run migrate` crea la base si no existe; si está vacía aplica `schema.sql` y marca las migraciones como baseline; si ya tiene tablas, aplica solo las migraciones pendientes y registra su checksum en `schema_migrations`. Opciones: `--dry-run` y `--baseline`.
+- `npm run seed` carga datos iniciales (requiere `ADMIN_EMAIL`/`ADMIN_PASSWORD`).
+- `server/db/migrations/20261204_revisiones.sql` sirve para bases creadas antes del esquema actual. `server/scripts/setup-db.mjs` aplica solo `schema.sql` (útil en CI).
 
 ## Pruebas
 
