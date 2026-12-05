@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Alert, Button, Card, Input, Select, Space, Spin, Tag, Typography } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
@@ -127,12 +127,30 @@ export function DetalleNC() {
         )}
         {(ncAny.accion_tomada || ncAny.area_oficina || ncAny.responsable_area) && (
           <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            {ncAny.accion_tomada && <><Text strong>Acción tomada:</Text> {{ apague: 'Apagué', desconecte: 'Desconecté', cerre: 'Cerré', reporte: 'Reporté', no_aplica: 'No aplica' }[ncAny.accion_tomada as string] ?? ncAny.accion_tomada} · </>}
-            {ncAny.area_oficina && <><Text strong>Área/oficina:</Text> {ncAny.area_oficina} · </>}
-            {ncAny.responsable_area && <><Text strong>Responsable área:</Text> {ncAny.responsable_area}</>}
+            {ncAny.accion_tomada && (
+              <>
+                <Text strong>Acción tomada:</Text>{' '}
+                {{ apague: 'Apagué', desconecte: 'Desconecté', cerre: 'Cerré', reporte: 'Reporté', no_aplica: 'No aplica' }[
+                  ncAny.accion_tomada as string
+                ] ?? ncAny.accion_tomada}{' '}
+                ·{' '}
+              </>
+            )}
+            {ncAny.area_oficina && (
+              <>
+                <Text strong>Área/oficina:</Text> {ncAny.area_oficina} ·{' '}
+              </>
+            )}
+            {ncAny.responsable_area && (
+              <>
+                <Text strong>Responsable área:</Text> {ncAny.responsable_area}
+              </>
+            )}
           </Paragraph>
         )}
-        <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>{nc.evidencias_origen.length} foto(s) de origen</Text>
+        <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+          {nc.evidencias_origen.length} foto(s) de origen
+        </Text>
         {nc.evidencias_origen.length > 0 && (
           <div className="galeria-evidencias">
             {nc.evidencias_origen.map((e) => (
@@ -251,6 +269,8 @@ export function DetalleNC() {
             <div>
               <Text strong>Responsable</Text>
               <Select
+                showSearch
+                optionFilterProp="label"
                 value={responsable}
                 onChange={setResponsable}
                 placeholder="Selecciona responsable"
