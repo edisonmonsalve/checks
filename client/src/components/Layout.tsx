@@ -32,10 +32,12 @@ export function Layout() {
     <AntLayout className="app-shell">
       <Header className="app-header">
         <div className="brand">
-          <img src="/icon.svg" alt="" width={30} height={30} />
+          <div className="brand-icon-wrap">
+            <img src="/icon.svg" alt="" width={24} height={24} />
+          </div>
           <div className="brand-text">
             <span className="brand-name">DISCOL</span>
-            <span className="brand-sub">Auditorías y cierre</span>
+            <span className="brand-sub">Auditorías y cierre de sede</span>
           </div>
         </div>
         <Space size={12} className="topbar-right">

@@ -15,21 +15,21 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       locale={esES}
       theme={{
         token: {
-          colorPrimary: '#1565A0',
-          colorInfo: '#1565A0',
-          colorSuccess: '#1B7F3B',
-          colorError: '#C0352B',
-          colorWarning: '#D48806',
-          colorTextBase: '#1F1E1D',
-          colorBgLayout: '#F3F6FA',
+          colorPrimary: '#0F6CBD',
+          colorInfo: '#0F6CBD',
+          colorSuccess: '#1F8F4E',
+          colorError: '#D64545',
+          colorWarning: '#E09B2D',
+          colorTextBase: '#17212B',
+          colorBgLayout: '#F2F6FB',
           colorBgContainer: '#FFFFFF',
-          colorBorder: '#D7DFE8',
-          colorBorderSecondary: '#E6EBF1',
-          borderRadius: 10,
+          colorBorder: '#D8E2EE',
+          colorBorderSecondary: '#E7EDF4',
+          borderRadius: 12,
           fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
           fontSize: 15,
-          controlHeight: 42,
-          boxShadowSecondary: '0 6px 18px rgba(15, 23, 42, 0.06)',
+          controlHeight: 44,
+          boxShadowSecondary: '0 10px 30px rgba(15, 23, 42, 0.08)',
         },
         components: {
           Layout: {
