@@ -1324,6 +1324,26 @@ body {
   color: rgba(255, 255, 255, 0.92);
   font-weight: 500;
 }
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #0b3a6f;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 12px;
+  color: #fff;
+}
+.contenido:focus {
+  outline: none;
+}
 .kpi-grid .resumen-card,
 .resumenes .resumen-card {
   min-height: 110px;

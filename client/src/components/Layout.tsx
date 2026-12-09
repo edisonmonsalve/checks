@@ -30,6 +30,9 @@ export function Layout() {
 
   return (
     <AntLayout className="app-shell">
+      <a href="#contenido" className="skip-link">
+        Saltar al contenido
+      </a>
       <Header className="app-header">
         <div className="brand">
           <div className="brand-icon-wrap">
@@ -59,7 +62,7 @@ export function Layout() {
         ))}
       </nav>
 
-      <Content className="contenido">
+      <Content className="contenido" id="contenido" tabIndex={-1}>
         <Outlet />
       </Content>
     </AntLayout>

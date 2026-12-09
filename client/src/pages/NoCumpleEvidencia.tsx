@@ -207,7 +207,6 @@ export function NoCumpleEvidencia() {
           id="foto"
           type="file"
           accept="image/jpeg,image/png"
-          capture="environment"
           disabled={busy}
           onChange={(e) => onFoto(e.target.files?.[0])}
           style={{ display: 'none' }}
