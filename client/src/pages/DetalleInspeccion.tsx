@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Input, Space, Spin, Tag, Typography } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
@@ -76,6 +76,12 @@ export function DetalleInspeccion() {
           <Text type="secondary">
             Inicio {insp.inicio_at} · Fin {insp.fin_at ?? '—'}
           </Text>
+          {insp.firma_nombre && (
+            <Text>
+              <Text strong>Firma/responsable:</Text> {insp.firma_nombre}
+            </Text>
+          )}
+          {insp.confirmacion ? <Text type="secondary">Recorrido confirmado.</Text> : null}
           {insp.anulada_motivo && <Alert type="warning" showIcon message={`Anulada: ${insp.anulada_motivo}`} />}
         </Space>
       </Card>
@@ -87,7 +93,17 @@ export function DetalleInspeccion() {
               {it.area}
               {it.critico ? ' · Crítico' : ''}
             </Text>
-            <Paragraph style={{ margin: '6px 0 8px' }}>{it.texto}</Paragraph>
+            <Paragraph style={{ margin: '6px 0 4px' }}>{it.texto}</Paragraph>
+            {it.horario && (
+              <Text type="secondary" style={{ display: 'block' }}>
+                <Text strong>Horario:</Text> {it.horario}
+              </Text>
+            )}
+            {it.descripcion && (
+              <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 8, whiteSpace: 'pre-wrap' }}>
+                {it.descripcion}
+              </Paragraph>
+            )}
             <Space wrap size={[6, 6]}>
               <Tag color={it.resultado === 'C' ? 'success' : it.resultado === 'NC' ? 'error' : 'default'}>
                 {it.resultado === 'C' ? '✔ Cumple' : it.resultado === 'NC' ? '✘ No cumple' : '— N/A'}
@@ -97,6 +113,25 @@ export function DetalleInspeccion() {
             {it.observacion && (
               <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
                 <Text strong>Obs:</Text> {it.observacion}
+              </Paragraph>
+            )}
+            {(it.accion_tomada || it.responsable_area || it.area_oficina) && (
+              <Paragraph type="secondary" style={{ marginTop: 4, marginBottom: 0 }}>
+                {it.accion_tomada && (
+                  <>
+                    <Text strong>Acción:</Text> {etiquetaAccion(it.accion_tomada)} ·{' '}
+                  </>
+                )}
+                {it.area_oficina && (
+                  <>
+                    <Text strong>Área/oficina:</Text> {it.area_oficina} ·{' '}
+                  </>
+                )}
+                {it.responsable_area && (
+                  <>
+                    <Text strong>Responsable área:</Text> {it.responsable_area}
+                  </>
+                )}
               </Paragraph>
             )}
             {it.evidencias.length > 0 && (
@@ -133,5 +168,13 @@ export function DetalleInspeccion() {
         </Link>
       </div>
     </div>
+  );
+}
+
+function etiquetaAccion(a: string) {
+  return (
+    ({ apague: 'Apagué', desconecte: 'Desconecté', cerre: 'Cerré', reporte: 'Reporté', no_aplica: 'No aplica' } as Record<string, string>)[
+      a
+    ] ?? a
   );
 }

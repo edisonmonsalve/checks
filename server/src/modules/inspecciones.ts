@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { log, q, run, tx } from '../db.js';
 import { assertSede, auth, type AuthUser, HttpError, id, inList, me, requireRole, sedesDe } from '../http.js';
@@ -6,6 +6,8 @@ import { calcularCumplimiento } from '../util.js';
 
 const r = Router();
 r.use(auth);
+
+const accionTomada = z.enum(['apague', 'desconecte', 'cerre', 'reporte', 'no_aplica']);
 
 async function cargar(inspId: number, u: AuthUser, cx?: any) {
   const [i] = await q(
@@ -18,15 +20,15 @@ async function cargar(inspId: number, u: AuthUser, cx?: any) {
     [inspId],
     cx,
   );
-  if (!i) throw new HttpError(404, 'Inspección no encontrada');
-  if (u.rol === 'operador' && i.responsable_id !== u.id) throw new HttpError(404, 'Inspección no encontrada');
+  if (!i) throw new HttpError(404, 'InspecciÃ³n no encontrada');
+  if (u.rol === 'operador' && i.responsable_id !== u.id) throw new HttpError(404, 'InspecciÃ³n no encontrada');
   if (u.rol === 'supervisor') await assertSede(u, i.sede_id);
   return i;
 }
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-// Iniciar (o retomar) el borrador del día
+// Iniciar (o retomar) el borrador del dÃ­a
 r.post('/', async (req, res) => {
   const b = z.object({ sede_id: z.number().int().positive(), lista_id: z.number().int().positive() }).parse(req.body);
   const u = me(req);
@@ -39,7 +41,6 @@ r.post('/', async (req, res) => {
     `SELECT id, estado FROM inspecciones WHERE sede_id = ? AND lista_id = ? AND responsable_id = ? AND fecha = CURDATE()`,
     [b.sede_id, b.lista_id, u.id],
   );
-  // RF-12/RN-01: si ya tiene uno del día con esa lista se devuelve el mismo borrador; no se puede duplicar.
   if (ya) {
     if (ya.estado === 'borrador') {
       res.json({ id: ya.id, existente: true });
@@ -48,7 +49,7 @@ r.post('/', async (req, res) => {
     throw new HttpError(409, 'Ya existe un chequeo para esta sede, lista y fecha');
   }
   const [ver] = await q('SELECT id FROM lista_versiones WHERE lista_id = ? AND vigente = 1', [b.lista_id]);
-  if (!ver) throw new HttpError(404, 'La lista no tiene versión vigente');
+  if (!ver) throw new HttpError(404, 'La lista no tiene versiÃ³n vigente');
   const ins = await tx(async (cx) => {
     const r = await run(
       'INSERT INTO inspecciones (sede_id, lista_id, version_id, responsable_id, fecha) VALUES (?,?,?,?,CURDATE())',
@@ -124,8 +125,8 @@ r.get('/', async (req, res) => {
 r.get('/:id', async (req, res) => {
   const i = await cargar(id(req.params.id), me(req));
   const items = await q(
-    `SELECT li.id AS item_id, li.area, li.texto, li.critico, li.foto_requerida,
-            r.id AS respuesta_id, r.resultado, r.observacion
+    `SELECT li.id AS item_id, li.area, li.texto, li.descripcion, li.horario, li.critico, li.foto_requerida,
+            r.id AS respuesta_id, r.resultado, r.observacion, r.accion_tomada, r.responsable_area, r.area_oficina
        FROM lista_items li
   LEFT JOIN respuestas r ON r.item_id = li.id AND r.inspeccion_id = ?
       WHERE li.version_id = ? ORDER BY li.orden, li.id`,
@@ -144,15 +145,28 @@ r.get('/:id', async (req, res) => {
 r.put('/:id/respuestas/:itemId', async (req, res) => {
   const u = me(req);
   const i = await cargar(id(req.params.id), u);
-  if (i.estado !== 'borrador' || i.responsable_id !== u.id) throw new HttpError(409, 'La inspección ya no se puede editar');
+  if (i.estado !== 'borrador' || i.responsable_id !== u.id) throw new HttpError(409, 'La inspecciÃ³n ya no se puede editar');
   const itemId = id(req.params.itemId);
   const [it] = await q('SELECT id FROM lista_items WHERE id = ? AND version_id = ?', [itemId, i.version_id]);
-  if (!it) throw new HttpError(404, 'El ítem no pertenece a esta inspección');
-  const b = z.object({ resultado: z.enum(['C', 'NC', 'NA']), observacion: z.string().trim().max(1000).optional() }).parse(req.body);
+  if (!it) throw new HttpError(404, 'El Ã­tem no pertenece a esta inspecciÃ³n');
+  const b = z
+    .object({
+      resultado: z.enum(['C', 'NC', 'NA']),
+      observacion: z.string().trim().max(1000).optional(),
+      accion_tomada: accionTomada.nullable().optional(),
+      responsable_area: z.string().trim().max(120).optional(),
+      area_oficina: z.string().trim().max(120).optional(),
+    })
+    .parse(req.body);
+  if (b.resultado === 'NC' && b.accion_tomada === undefined) {
+    // permitir guardar parcial desde el chequeo rÃ¡pido; la pantalla de detalle exige completar
+  }
   await run(
-    `INSERT INTO respuestas (inspeccion_id, item_id, resultado, observacion) VALUES (?,?,?,?)
-     ON DUPLICATE KEY UPDATE resultado = VALUES(resultado), observacion = VALUES(observacion)`,
-    [i.id, itemId, b.resultado, b.observacion ?? null],
+    `INSERT INTO respuestas (inspeccion_id, item_id, resultado, observacion, accion_tomada, responsable_area, area_oficina)
+     VALUES (?,?,?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE resultado = VALUES(resultado), observacion = VALUES(observacion),
+       accion_tomada = VALUES(accion_tomada), responsable_area = VALUES(responsable_area), area_oficina = VALUES(area_oficina)`,
+    [i.id, itemId, b.resultado, b.observacion ?? null, b.accion_tomada ?? null, b.responsable_area ?? null, b.area_oficina ?? null],
   );
   const [resp] = await q('SELECT id FROM respuestas WHERE inspeccion_id = ? AND item_id = ?', [i.id, itemId]);
   res.json({ respuesta_id: resp.id });
@@ -160,13 +174,19 @@ r.put('/:id/respuestas/:itemId', async (req, res) => {
 
 r.post('/:id/finalizar', async (req, res) => {
   const u = me(req);
+  const b = z
+    .object({
+      confirmacion: z.boolean().optional(),
+      firma_nombre: z.string().trim().max(120).optional(),
+    })
+    .parse(req.body ?? {});
   const out = await tx(async (cx) => {
     const [i] = await q('SELECT * FROM inspecciones WHERE id = ? FOR UPDATE', [id(req.params.id)], cx);
-    if (!i || i.responsable_id !== u.id) throw new HttpError(404, 'Inspección no encontrada');
-    if (i.estado !== 'borrador') throw new HttpError(409, 'La inspección ya fue finalizada o anulada');
+    if (!i || i.responsable_id !== u.id) throw new HttpError(404, 'InspecciÃ³n no encontrada');
+    if (i.estado !== 'borrador') throw new HttpError(409, 'La inspecciÃ³n ya fue finalizada o anulada');
 
     const items = await q(
-      `SELECT li.id, li.critico, li.foto_requerida, r.id AS respuesta_id, r.resultado, r.observacion,
+      `SELECT li.id, li.critico, li.foto_requerida, r.id AS respuesta_id, r.resultado, r.observacion, r.accion_tomada,
               (SELECT COUNT(*) FROM evidencias e WHERE e.respuesta_id = r.id) AS fotos
          FROM lista_items li
     LEFT JOIN respuestas r ON r.item_id = li.id AND r.inspeccion_id = ?
@@ -174,16 +194,23 @@ r.post('/:id/finalizar', async (req, res) => {
       [i.id, i.version_id],
       cx,
     );
-    if (items.some((x) => !x.resultado)) throw new HttpError(422, 'Faltan ítems por responder');
+    if (items.some((x) => !x.resultado)) throw new HttpError(422, 'Faltan Ã­tems por responder');
     const nc = items.filter((x) => x.resultado === 'NC');
     if (nc.some((x) => !String(x.observacion ?? '').trim() || x.fotos < 1))
-      throw new HttpError(422, 'Cada "No cumple" requiere observación y al menos una evidencia');
+      throw new HttpError(422, 'Cada "No cumple" requiere observaciÃ³n y al menos una evidencia');
+    if (nc.some((x) => !String(x.accion_tomada ?? '').trim())) throw new HttpError(422, 'Cada "No cumple" requiere acciÃ³n tomada');
     if (items.some((x) => x.foto_requerida && x.resultado !== 'NA' && x.fotos < 1))
-      throw new HttpError(422, 'Hay ítems que exigen foto de evidencia');
+      throw new HttpError(422, 'Hay Ã­tems que exigen foto de evidencia');
+    if (b.confirmacion !== true) throw new HttpError(422, 'Debes confirmar el recorrido antes de finalizar');
+    if (!String(b.firma_nombre ?? '').trim()) throw new HttpError(422, 'La firma/nombre del responsable es obligatoria');
 
     const cumplen = items.filter((x) => x.resultado === 'C').length;
     const pct = calcularCumplimiento(cumplen, nc.length);
-    await run("UPDATE inspecciones SET estado = 'finalizada', fin_at = NOW(), cumplimiento_pct = ? WHERE id = ?", [pct, i.id], cx);
+    await run(
+      "UPDATE inspecciones SET estado = 'finalizada', fin_at = NOW(), cumplimiento_pct = ?, confirmacion = 1, firma_nombre = ? WHERE id = ?",
+      [pct, b.firma_nombre!.trim(), i.id],
+      cx,
+    );
     for (const x of nc) {
       const ncIns = await run(
         'INSERT INTO no_conformidades (respuesta_id, sede_id, critica) VALUES (?,?,?)',
@@ -196,7 +223,7 @@ r.post('/:id/finalizar', async (req, res) => {
         critica: !!x.critico,
       });
     }
-    await log(cx, u.id, 'inspeccion', i.id, 'finalizar', { pct, no_conformidades: nc.length });
+    await log(cx, u.id, 'inspeccion', i.id, 'finalizar', { pct, no_conformidades: nc.length, firma_nombre: b.firma_nombre!.trim() });
     return { cumplimiento_pct: pct, no_conformidades: nc.length };
   });
   res.json(out);

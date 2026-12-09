@@ -13,8 +13,8 @@ export default defineConfig({
         short_name: 'Auditorías',
         description: 'Listas de chequeo, evidencias, no conformidades y ACPM',
         lang: 'es',
-        theme_color: '#1565A0',
-        background_color: '#F4F4F4',
+        theme_color: '#0F6CBD',
+        background_color: '#F2F6FB',
         display: 'standalone',
         start_url: '/',
         scope: '/',
@@ -43,6 +43,6 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: { '/api': 'http://localhost:3001' },
   },
 });

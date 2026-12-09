@@ -1,43 +1,114 @@
-import bcrypt from 'bcryptjs';
+﻿import bcrypt from 'bcryptjs';
 import { pool, q, run, tx } from './db.js';
 import { crearVersion, type Item } from './modules/listas.js';
 
-const it = (area: string, texto: string, critico = false): Item => ({ area, texto, critico, foto_requerida: false });
-const pisos = ['Piso 1', 'Piso 2', 'Piso 3'];
+// Referencia: https://gestion.datadiscol.com/cierre-de-sede/ (formulario real DISCOL)
+const it = (
+  area: string,
+  texto: string,
+  opts: { critico?: boolean; foto_requerida?: boolean; descripcion?: string; horario?: string } = {},
+): Item => ({
+  area,
+  texto,
+  critico: opts.critico ?? false,
+  foto_requerida: opts.foto_requerida ?? false,
+  descripcion: opts.descripcion ?? null,
+  horario: opts.horario ?? null,
+});
 
-const aseo = pisos.flatMap((p) => [
-  it(p, 'Pisos limpios, trapeados y sin humedad'),
-  it(p, 'Baños limpios y con insumos'),
-  it(p, 'Sillas y muebles separados de la pared (evitan rayar la pintura)'),
-  it(p, 'Paredes y pintura sin rayones, golpes ni manchas nuevas'),
-  it(p, 'Canecas vaciadas y residuos retirados'),
+const sedes = [
+  { nombre: 'Barranquilla (BAQ)', direccion: 'Sede Barranquilla' },
+  { nombre: 'Cartagena (CTG)', direccion: 'Sede Cartagena' },
+  { nombre: 'Santa Marta (STM)', direccion: 'Sede Santa Marta' },
+  { nombre: 'Valledupar (VAL)', direccion: 'Sede Valledupar' },
+  { nombre: 'Sincelejo (SIN)', direccion: 'Sede Sincelejo' },
+  { nombre: 'Montería (MON)', direccion: 'Sede Montería' },
+];
+const pisos = ['Piso 1', 'Piso 2', 'Piso 3', 'Piso 4', 'Salida (cierre de la sede)'];
+
+// Cierre de sede: verificación por piso/área (SÍ/NO/N.A.). Si queda en NO: acción tomada + descripción + foto + responsable del área.
+const cierreSede = pisos.flatMap((p) => [
+  it(p, 'Luces apagadas (oficinas, pasillos, baños, salas de reuniones)', {
+    descripcion:
+      'Recorrer el área y apagar todas las luminarias. Verificar baños, pasillos, salas de reuniones y oficinas. No dejar iluminación innecesaria encendida.',
+  }),
+  it(p, 'Aires acondicionados apagados', {
+    descripcion: 'Apagar aires acondicionados y controles. Confirmar que no queden equipos enfriando sin ocupación.',
+  }),
+  it(p, 'Electrodomésticos desconectados (cafetera, microondas, hervidor, ventiladores, cargadores)', {
+    descripcion:
+      'Desconectar electrodomésticos y cargadores no esenciales. Dejar conectados únicamente los equipos autorizados para operación continua.',
+  }),
+  it(p, 'Equipos de cómputo e impresoras apagados', {
+    descripcion:
+      'Apagar computadores, monitores e impresoras. Salvo equipos críticos autorizados (servidores/rack) que deben quedar encendidos.',
+  }),
+  it(p, 'Ventanas cerradas', {
+    descripcion: 'Verificar que ventanas y ventanales estén cerrados y asegurados para evitar ingreso de agua o personas.',
+  }),
+  it(p, 'Puertas de oficinas y áreas restringidas cerradas', {
+    critico: true,
+    descripcion: 'Cerrar con llave/seguro puertas de oficinas, bodegas y áreas restringidas. Confirmar que no queden accesos abiertos.',
+  }),
+  it(p, 'Grifos y llaves de agua cerradas', {
+    descripcion: 'Revisar baños, cafetería y puntos de agua. Cerrar grifos y reportar fugas o goteos.',
+  }),
+  it(p, 'Sin olores a quemado, humo ni filtraciones visibles', {
+    critico: true,
+    descripcion: 'Inspección visual y olfativa. Si hay humo, olor a quemado o filtración, reportar de inmediato y dejar evidencia.',
+  }),
+  it(p, 'Equipos críticos autorizados que deben permanecer encendidos verificados', {
+    descripcion:
+      'Confirmar únicamente los equipos autorizados: nevera, servidores/rack, cámaras y alarma. Registrar novedad si algún equipo crítico quedó apagado o si quedó encendido un equipo no autorizado.',
+  }),
 ]);
 
-const porteria = [
-  it('Entrada de vehículos', 'Ingresos de vehículos registrados (placa, hora, conductor)'),
-  it('Entrada de vehículos', 'Barrera y portón cerrados y asegurados', true),
-  ...pisos.flatMap((p) => [
-    it(p, 'Computadores y equipos apagados'),
-    it(p, 'Luces y aire acondicionado apagados'),
-    it(p, 'Puertas y ventanas cerradas', true),
-    it(p, 'Sin personas dentro del piso', true),
-  ]),
-  it('Cierre final', 'Alarma activada', true),
-  it('Cierre final', 'Llaves entregadas y libro de novedades firmado'),
-];
-
-const general = [
-  it('Seguridad', 'Alarma activada y verificada', true),
-  it('Seguridad', 'Puertas, ventanas y rejas cerradas con llave', true),
-  it('Seguridad', 'Llaves entregadas al responsable'),
-  it('Caja y valores', 'Arqueo de caja realizado y firmado', true),
-  it('Caja y valores', 'Dinero y documentos guardados en caja fuerte', true),
-  it('Equipos', 'Computadores y equipos de oficina apagados'),
-  it('Equipos', 'Aires acondicionados apagados'),
-  it('Energía', 'Luces apagadas y breakers verificados'),
-  it('Gas y agua', 'Llaves de gas y agua cerradas', true),
-  it('Emergencias', 'Extintores en su lugar y salidas libres', true),
-  it('Limpieza', 'Áreas despejadas y residuos retirados'),
+// Servicios generales / aseo y mantenimiento: actividades con horario y descripción.
+const serviciosGenerales = [
+  it('Limpieza', 'Limpieza general de oficinas', {
+    horario: '06:00 - 07:00',
+    descripcion:
+      'Barrido y trapeado de pisos de oficinas, pasillos y áreas comunes. Retirar polvo superficial de escritorios desocupados y organizar mobiliario.',
+  }),
+  it('Limpieza', 'Primera limpieza de los baños', {
+    horario: '07:00 - 07:30',
+    descripcion:
+      'Lavar sanitarios, lavamanos y espejos. Reponer papel higiénico, toallas/jabón. Trapear piso y dejar señalización si hay humedad.',
+  }),
+  it('Limpieza', 'Limpieza de vidrios', {
+    horario: '07:30 - 08:30',
+    descripcion: 'Limpiar vidrios interiores y particiones de vidrio en áreas de atención y oficinas. Retirar marcas y huellas.',
+  }),
+  it('Limpieza', 'Limpieza de muebles, enseres y mobiliario', {
+    horario: '08:30 - 09:30',
+    descripcion:
+      'Limpiar y desinfectar superficies de mesas, sillas, mostradores y mobiliario de uso común. Revisar manchas o daños visibles.',
+  }),
+  it('Limpieza', 'Limpieza complementaria y atención de cafetería', {
+    horario: '09:30 - 10:00',
+    descripcion: 'Lavar poceta, limpiar mesones, microondas y cafetera por fuera. Recolectar residuos y dejar área de cafetería en orden.',
+  }),
+  it('Inspección', 'Inspección general', {
+    horario: '10:00 - 10:30',
+    descripcion:
+      'Recorrido de verificación por pisos: orden, iluminación, puertas/ventanas, estado de baños y puntos de agua. Reportar novedades.',
+  }),
+  it('Limpieza', 'Segundo barrido y trapeado de pisos', {
+    horario: '14:00 - 15:00',
+    descripcion: 'Refuerzo de aseo en zonas de mayor tránsito: recepción, pasillos y áreas comunes. Retirar residuos visibles.',
+  }),
+  it('Inspección', 'Revisión de oficinas y zonas de atención', {
+    horario: '15:00 - 15:30',
+    descripcion: 'Verificar orden de puestos de trabajo, apagado de equipos no usados y estado de salas de reuniones/zonas de atención.',
+  }),
+  it('Residuos', 'Recolección y clasificación de residuos', {
+    horario: '16:00 - 16:30',
+    descripcion: 'Vaciar canecas, clasificar residuos (ordinarios/reciclables) y disponer bolsas en punto de acopio. Reponer bolsas.',
+  }),
+  it('Cierre', 'Segunda limpieza de los baños e inspección final', {
+    horario: '16:30 - 17:00',
+    descripcion: 'Limpieza final de baños, reposición de insumos, revisión de grifos cerrados y recorrido final antes del cierre de sede.',
+  }),
 ];
 
 const email = process.env.ADMIN_EMAIL;
@@ -55,28 +126,37 @@ if (!usuarios) {
   console.log('Usuario administrador creado:', email);
 }
 
-const [{ n: sedes }] = await q('SELECT COUNT(*) AS n FROM sedes');
-if (!sedes) {
-  const s = await run('INSERT INTO sedes (nombre) VALUES (?)', ['Sede Centro']);
-  const nombres = ['Entrada de vehículos', ...pisos];
-  for (const [i, nombre] of nombres.entries())
-    await run('INSERT INTO sede_pisos (sede_id, nombre, orden) VALUES (?,?,?)', [s.insertId, nombre, i + 1]);
-  console.log('Sede de ejemplo creada');
+const [{ n: sedesCount }] = await q('SELECT COUNT(*) AS n FROM sedes');
+if (!sedesCount) {
+  for (const sede of sedes) {
+    const s = await run('INSERT INTO sedes (nombre, direccion) VALUES (?,?)', [sede.nombre, sede.direccion]);
+    for (const [i, piso] of pisos.entries()) {
+      await run('INSERT INTO sede_pisos (sede_id, nombre, orden) VALUES (?,?,?)', [s.insertId, piso, i + 1]);
+    }
+  }
+  console.log('Sedes y pisos creados:', sedes.length);
 }
 
 const [{ n: listas }] = await q('SELECT COUNT(*) AS n FROM listas');
 if (!listas) {
   const [admin] = await q('SELECT id FROM users WHERE rol = ? ORDER BY id LIMIT 1', ['admin']);
   await tx(async (cx) => {
-    for (const [nombre, items] of [
-      ['Cierre general', general],
-      ['Aseo por piso', aseo],
-      ['Portería y cierre', porteria],
+    for (const [nombre, descripcion, items] of [
+      [
+        'Cierre de sede',
+        'Verificación de cierre por piso: luces, aires, equipos, puertas, agua y condiciones de seguridad. Incluye confirmación de equipos críticos autorizados encendidos.',
+        cierreSede,
+      ],
+      [
+        'Servicios generales',
+        'Rutina de aseo, inspección y cierre operativo del edificio con horarios y actividades definidas.',
+        serviciosGenerales,
+      ],
     ] as const) {
-      const l = await run('INSERT INTO listas (nombre) VALUES (?)', [nombre], cx);
+      const l = await run('INSERT INTO listas (nombre, descripcion) VALUES (?,?)', [nombre, descripcion], cx);
       await crearVersion(cx, l.insertId, admin.id, [...items]);
     }
   });
-  console.log('Listas de chequeo de ejemplo creadas');
+  console.log('Listas de chequeo creadas (Cierre de sede + Servicios generales)');
 }
 await pool.end();

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Alert, Button, Card, Form, Input, Typography } from 'antd';
 import { LockOutlined, MailOutlined } from '@ant-design/icons';
@@ -29,17 +29,19 @@ export function Login() {
     <div className="login-wrap">
       <Card className="login-card" bordered={false}>
         <div className="login-brand">
-          <img src="/icon.svg" alt="" width={44} height={44} />
+          <div className="login-brand-mark">
+            <img src="/icon.svg" alt="" width={28} height={28} />
+          </div>
           <div>
-            <Typography.Title level={4} style={{ margin: 0, color: '#1565A0' }}>
+            <Typography.Title level={4} style={{ margin: 0, color: '#0A4F8F', letterSpacing: 0.5 }}>
               DISCOL
             </Typography.Title>
             <Typography.Text type="secondary">Auditorías y cierre de sede</Typography.Text>
           </div>
         </div>
 
-        <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
-          Inicio de sesión
+        <Typography.Title level={2} className="login-hero-title" style={{ marginTop: 0, marginBottom: 6 }}>
+          Bienvenido
         </Typography.Title>
         <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>
           Ingresa con tu correo corporativo.
@@ -69,7 +71,8 @@ export function Login() {
         </Form>
 
         <Typography.Paragraph type="secondary" style={{ marginTop: 20, marginBottom: 0, textAlign: 'center', fontSize: 13 }}>
-          Acceso para personal autorizado de DISCOL.
+          Acceso para personal autorizado de DISCOL. La información y evidencias se tratan conforme a la política interna y la Ley 1581 de
+          protección de datos.
         </Typography.Paragraph>
       </Card>
     </div>

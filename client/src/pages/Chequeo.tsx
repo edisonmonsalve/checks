@@ -1,6 +1,6 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { Alert, Button, Card, Progress, Space, Spin, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Checkbox, Input, Modal, Progress, Space, Spin, Tag, Typography } from 'antd';
 import { CheckCircleFilled, CloseCircleFilled, MinusCircleFilled } from '@ant-design/icons';
 import { get, put, post, ApiError } from '../api';
 import type { Inspeccion, ItemInspeccion, Resultado } from '../types';
@@ -15,6 +15,9 @@ export function Chequeo() {
   const [msg, setMsg] = useState('');
   const [pisoActivo, setPisoActivo] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [modalFin, setModalFin] = useState(false);
+  const [confirmacion, setConfirmacion] = useState(false);
+  const [firmaNombre, setFirmaNombre] = useState('');
 
   const cargar = useCallback(async () => {
     try {
@@ -60,8 +63,12 @@ export function Chequeo() {
     setError('');
     setMsg('');
     try {
-      const r = await post<{ cumplimiento_pct: number; no_conformidades: number }>(`/inspecciones/${id}/finalizar`);
+      const r = await post<{ cumplimiento_pct: number; no_conformidades: number }>(`/inspecciones/${id}/finalizar`, {
+        confirmacion,
+        firma_nombre: firmaNombre,
+      });
       setMsg(`Finalizado. Cumplimiento ${r.cumplimiento_pct} % · ${r.no_conformidades} no conformidad(es).`);
+      setModalFin(false);
       await cargar();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No se pudo finalizar');
@@ -153,7 +160,17 @@ export function Chequeo() {
               {it.resultado && <Tag color={colorResultado(it.resultado)}>{etiquetaResultado(it.resultado)}</Tag>}
             </Space>
 
-            <Paragraph style={{ marginBottom: 8, fontSize: 15 }}>{it.texto}</Paragraph>
+            <Paragraph style={{ marginBottom: 4, fontSize: 15 }}>{it.texto}</Paragraph>
+            {it.horario && (
+              <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
+                <Text strong>Horario:</Text> {it.horario}
+              </Text>
+            )}
+            {it.descripcion && (
+              <Paragraph type="secondary" style={{ marginBottom: 8, whiteSpace: 'pre-wrap' }}>
+                {it.descripcion}
+              </Paragraph>
+            )}
             {it.observacion && (
               <Paragraph type="secondary" style={{ marginBottom: 8 }}>
                 <Text strong>Obs:</Text> {it.observacion}
@@ -188,7 +205,7 @@ export function Chequeo() {
                 disabled={!editable}
                 onClick={() => responder(it, 'NA')}
               >
-                <MinusCircleFilled /> N/A
+                <MinusCircleFilled /> No aplica
               </button>
             </div>
 
@@ -205,11 +222,42 @@ export function Chequeo() {
 
       {editable && (
         <div style={{ marginTop: 20, position: 'sticky', bottom: 12 }}>
-          <Button type="primary" size="large" block loading={busy} disabled={pendientes > 0} onClick={finalizar}>
+          <Button type="primary" size="large" block disabled={pendientes > 0} onClick={() => setModalFin(true)}>
             {pendientes > 0 ? `Finalizar (faltan ${pendientes})` : 'Finalizar chequeo'}
           </Button>
         </div>
       )}
+
+      <Modal
+        title="Finalizar chequeo"
+        open={modalFin}
+        onCancel={() => setModalFin(false)}
+        onOk={finalizar}
+        okText="Confirmar y finalizar"
+        cancelText="Cancelar"
+        confirmLoading={busy}
+        okButtonProps={{ disabled: !confirmacion || !firmaNombre.trim() }}
+      >
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <Alert
+            type="info"
+            showIcon
+            message="Al finalizar se calculará el cumplimiento y se generarán las no conformidades de los ítems marcados como No cumple."
+          />
+          <Checkbox checked={confirmacion} onChange={(e) => setConfirmacion(e.target.checked)}>
+            Confirmo que recorrí todos los pisos/áreas y que la información registrada es verídica.
+          </Checkbox>
+          <div>
+            <Text strong>Firma (nombre completo del responsable) *</Text>
+            <Input
+              value={firmaNombre}
+              onChange={(e) => setFirmaNombre(e.target.value)}
+              placeholder="Escribe tu nombre completo"
+              style={{ marginTop: 6 }}
+            />
+          </div>
+        </Space>
+      </Modal>
     </div>
   );
 }

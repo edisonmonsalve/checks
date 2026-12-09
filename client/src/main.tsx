@@ -15,34 +15,51 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       locale={esES}
       theme={{
         token: {
-          colorPrimary: '#1565A0',
-          colorInfo: '#1565A0',
-          colorSuccess: '#1B7F3B',
-          colorError: '#C0352B',
-          colorWarning: '#D48806',
-          colorTextBase: '#1F1E1D',
-          colorBgLayout: '#F4F4F4',
-          colorBorder: '#D9DEE3',
-          borderRadius: 10,
+          colorPrimary: '#0F6CBD',
+          colorInfo: '#0F6CBD',
+          colorSuccess: '#1F8F4E',
+          colorError: '#D64545',
+          colorWarning: '#E09B2D',
+          colorTextBase: '#17212B',
+          colorBgLayout: '#F2F6FB',
+          colorBgContainer: '#FFFFFF',
+          colorBorder: '#D8E2EE',
+          colorBorderSecondary: '#E7EDF4',
+          borderRadius: 12,
           fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
           fontSize: 15,
           controlHeight: 44,
+          boxShadowSecondary: '0 10px 30px rgba(15, 23, 42, 0.08)',
         },
         components: {
           Layout: {
-            headerBg: '#1565A0',
-            bodyBg: '#F4F4F4',
+            headerBg: '#0F5C94',
+            bodyBg: '#F3F6FA',
             siderBg: '#FFFFFF',
           },
           Button: {
             fontWeight: 600,
             borderRadius: 10,
+            controlHeight: 42,
+          },
+          Input: {
+            controlHeight: 42,
+            borderRadius: 10,
+          },
+          Select: {
+            controlHeight: 42,
+            borderRadius: 10,
           },
           Card: {
-            borderRadiusLG: 12,
+            borderRadiusLG: 14,
+            paddingLG: 20,
           },
           Table: {
-            headerBg: '#F8FAFC',
+            headerBg: '#F7F9FC',
+            headerColor: '#344054',
+          },
+          Tabs: {
+            itemSelectedColor: '#1565A0',
           },
           Typography: {
             fontFamilyCode: "'Inter', system-ui, sans-serif",

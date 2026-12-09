@@ -98,6 +98,7 @@ export function DetalleNC() {
     );
   if (!nc) return <Alert type="error" showIcon message={error || 'No se pudo cargar'} />;
 
+  const ncAny = nc as any;
   return (
     <div>
       <div className="page-header">
@@ -124,7 +125,32 @@ export function DetalleNC() {
             <Text strong>Observación:</Text> {nc.observacion}
           </Paragraph>
         )}
-        <Text type="secondary">{nc.evidencias_origen.length} foto(s) de origen</Text>
+        {(ncAny.accion_tomada || ncAny.area_oficina || ncAny.responsable_area) && (
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            {ncAny.accion_tomada && (
+              <>
+                <Text strong>Acción tomada:</Text>{' '}
+                {{ apague: 'Apagué', desconecte: 'Desconecté', cerre: 'Cerré', reporte: 'Reporté', no_aplica: 'No aplica' }[
+                  ncAny.accion_tomada as string
+                ] ?? ncAny.accion_tomada}{' '}
+                ·{' '}
+              </>
+            )}
+            {ncAny.area_oficina && (
+              <>
+                <Text strong>Área/oficina:</Text> {ncAny.area_oficina} ·{' '}
+              </>
+            )}
+            {ncAny.responsable_area && (
+              <>
+                <Text strong>Responsable área:</Text> {ncAny.responsable_area}
+              </>
+            )}
+          </Paragraph>
+        )}
+        <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+          {nc.evidencias_origen.length} foto(s) de origen
+        </Text>
         {nc.evidencias_origen.length > 0 && (
           <div className="galeria-evidencias">
             {nc.evidencias_origen.map((e) => (
@@ -243,6 +269,8 @@ export function DetalleNC() {
             <div>
               <Text strong>Responsable</Text>
               <Select
+                showSearch
+                optionFilterProp="label"
                 value={responsable}
                 onChange={setResponsable}
                 placeholder="Selecciona responsable"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Input, Space, Tag, Typography } from 'antd';
 import { get, post, patch, ApiError } from '../api';
 import type { Lista, ItemLista } from '../types';
@@ -34,7 +34,10 @@ export function AdminListas() {
   async function crearLista() {
     if (nombre.trim().length < 2) return;
     try {
-      await post('/listas', { nombre, items: [{ area: 'General', texto: 'Ítem inicial', critico: false, foto_requerida: false }] });
+      await post('/listas', {
+        nombre,
+        items: [{ area: 'General', texto: 'Ítem inicial', descripcion: null, horario: null, critico: false, foto_requerida: false }],
+      });
       setNombre('');
       await cargar();
     } catch (e) {
@@ -70,7 +73,7 @@ export function AdminListas() {
           <Title level={2} style={{ marginBottom: 4 }}>
             Admin: listas de chequeo
           </Title>
-          <Text type="secondary">Crea listas y publica nuevas versiones de ítems.</Text>
+          <Text type="secondary">Crea listas y publica nuevas versiones de ítems (con horario y descripción).</Text>
         </div>
       </div>
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
@@ -125,10 +128,24 @@ export function AdminListas() {
                       onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, area: e.target.value } : x)))}
                       style={{ marginTop: 6, marginBottom: 10 }}
                     />
-                    <Text strong>Texto</Text>
+                    <Text strong>Actividad / texto</Text>
                     <Input
                       value={it.texto}
                       onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, texto: e.target.value } : x)))}
+                      style={{ marginTop: 6, marginBottom: 10 }}
+                    />
+                    <Text strong>Horario</Text>
+                    <Input
+                      value={it.horario ?? ''}
+                      onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, horario: e.target.value } : x)))}
+                      placeholder="Ej. 06:00 - 07:00"
+                      style={{ marginTop: 6, marginBottom: 10 }}
+                    />
+                    <Text strong>Descripción / instrucciones</Text>
+                    <Input.TextArea
+                      value={it.descripcion ?? ''}
+                      onChange={(e) => setItems(items.map((x, j) => (j === idx ? { ...x, descripcion: e.target.value } : x)))}
+                      rows={3}
                       style={{ marginTop: 6, marginBottom: 10 }}
                     />
                     <Space direction="vertical">
@@ -160,7 +177,16 @@ export function AdminListas() {
                   onClick={() =>
                     setItems([
                       ...items,
-                      { id: -Date.now(), area: 'General', texto: 'Nuevo ítem', critico: 0, foto_requerida: 0, orden: items.length },
+                      {
+                        id: -Date.now(),
+                        area: 'General',
+                        texto: 'Nuevo ítem',
+                        descripcion: '',
+                        horario: '',
+                        critico: 0,
+                        foto_requerida: 0,
+                        orden: items.length,
+                      },
                     ])
                   }
                 >
@@ -179,5 +205,12 @@ export function AdminListas() {
 }
 
 function strip(it: ItemLista) {
-  return { area: it.area, texto: it.texto, critico: !!it.critico, foto_requerida: !!it.foto_requerida };
+  return {
+    area: it.area,
+    texto: it.texto,
+    descripcion: it.descripcion || null,
+    horario: it.horario || null,
+    critico: !!it.critico,
+    foto_requerida: !!it.foto_requerida,
+  };
 }

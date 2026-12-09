@@ -1,4 +1,4 @@
-﻿/* Identidad DISCOL: azul #1565A0, gris #F4F4F4, azul oscuro #080E1E. Títulos Archivo, texto Inter. */
+/* Identidad DISCOL: azul #1565A0, gris #F4F4F4, azul oscuro #080E1E. Títulos Archivo, texto Inter. */
 :root {
   --azul: #1565a0;
   --azul-hover: #124f80;
@@ -36,6 +36,8 @@ body,
   min-height: 100%;
 }
 body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   margin: 0;
   font-family:
     'Inter',
@@ -96,6 +98,7 @@ h3 {
   flex-direction: column;
 }
 .topbar {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -110,6 +113,7 @@ h3 {
   box-shadow: 0 2px 8px rgba(8, 14, 30, 0.12);
 }
 .brand {
+  letter-spacing: 0.2px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -137,6 +141,7 @@ h3 {
   max-width: 180px;
 }
 .contenido {
+  max-width: 1360px;
   flex: 1;
   padding: 24px 16px 104px;
   max-width: 1120px;
@@ -505,6 +510,7 @@ textarea:disabled {
   background: #f7fafc;
 }
 .piso-btn.activo {
+  box-shadow: 0 2px 8px rgba(21, 101, 160, 0.12);
   background: var(--azul);
   color: #fff;
   border-color: var(--azul);
@@ -608,6 +614,7 @@ textarea:disabled {
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
 }
 .login-card .brand {
+  letter-spacing: 0.2px;
   color: var(--azul);
   justify-content: center;
   margin-bottom: 20px;
@@ -676,6 +683,7 @@ textarea:disabled {
 
 @media (min-width: 900px) {
   .contenido {
+    max-width: 1360px;
     padding: 28px 24px 40px;
   }
   .tabs {
@@ -688,6 +696,7 @@ textarea:disabled {
     order: -1;
   }
   .topbar {
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.1);
     order: -2;
   }
 }
@@ -787,6 +796,7 @@ textarea:disabled {
   font-weight: 700;
 }
 .ant-layout-content.contenido {
+  max-width: 1360px;
   flex: 1;
   padding: 28px 24px 40px;
   max-width: 1200px;
@@ -838,6 +848,7 @@ h5,
     padding: 8px 12px;
   }
   .ant-layout-content.contenido {
+    max-width: 1360px;
     padding: 20px 14px 32px;
   }
   .brand-sub {
@@ -863,10 +874,14 @@ h5,
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
 }
 .login-card .ant-card-body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   padding: 32px;
 }
 @media (max-width: 480px) {
   .login-card .ant-card-body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     padding: 24px;
   }
 }
@@ -875,6 +890,8 @@ h5,
   gap: 12px;
 }
 .card-inspeccion-body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -997,11 +1014,323 @@ h5,
     max-width: 100%;
   }
   .ant-layout-content.contenido {
+    max-width: 1360px;
     padding-bottom: 96px;
   }
 }
 @media (min-width: 761px) {
   .nav-icon {
     font-size: 16px;
+  }
+}
+
+/* ===== Polish / pro UI ===== */
+body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(15, 108, 189, 0.1), transparent 60%),
+    radial-gradient(900px 400px at 90% -20%, rgba(88, 165, 92, 0.1), transparent 55%), #f2f6fb;
+}
+.app-header {
+  background: linear-gradient(135deg, #0a4f8f 0%, #0f6cbd 55%, #1a86d6 100%) !important;
+  box-shadow: 0 8px 24px rgba(10, 79, 143, 0.22);
+  padding: 0 24px;
+  height: 68px;
+}
+.brand {
+  gap: 12px;
+}
+.brand-icon-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.brand img {
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+}
+.brand-name {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+.brand-sub {
+  font-size: 12px;
+  opacity: 0.88;
+  letter-spacing: 0.2px;
+}
+.btn-salir {
+  color: rgba(255, 255, 255, 0.92) !important;
+  border-radius: 10px;
+}
+.btn-salir:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+}
+.app-nav {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(216, 226, 238, 0.9);
+  padding: 0 20px;
+}
+.nav-link {
+  color: #5b6b7c;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 14px 4px;
+  font-weight: 600;
+}
+.nav-link:hover {
+  color: #0f6cbd;
+}
+.nav-link.activa {
+  color: #0f6cbd;
+  border-bottom-color: #0f6cbd;
+}
+.contenido {
+  padding: 28px 24px 40px;
+}
+.page-header {
+  margin-bottom: 22px;
+  align-items: flex-end;
+}
+.page-header .ant-typography h2,
+.page-header h2.ant-typography {
+  margin-bottom: 4px !important;
+  letter-spacing: -0.02em;
+}
+.ant-card {
+  border: 1px solid #e6edf5;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+.ant-card .ant-card-head {
+  border-bottom: 1px solid #edf2f7;
+  min-height: 52px;
+}
+.ant-btn-primary {
+  box-shadow: 0 6px 14px rgba(15, 108, 189, 0.2);
+}
+.ant-btn-primary:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(15, 108, 189, 0.26);
+}
+.ant-btn {
+  transition: all 0.18s ease;
+}
+.ant-input-affix-wrapper,
+.ant-input,
+.ant-select-selector,
+.ant-picker {
+  box-shadow: none !important;
+}
+.ant-input-affix-wrapper:focus,
+.ant-input-affix-wrapper-focused,
+.ant-select-focused .ant-select-selector,
+.ant-input:focus {
+  box-shadow: 0 0 0 3px rgba(15, 108, 189, 0.1) !important;
+}
+.ant-table-wrapper .ant-table-container {
+  border: 1px solid #e8eef5;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.ant-tag {
+  border-radius: 999px;
+  padding-inline: 10px;
+}
+.resumen-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+}
+.resumen-card .valor {
+  color: #0f6cbd;
+  font-size: 30px;
+}
+.panel {
+  background: transparent;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+}
+
+/* Login */
+.login-wrap {
+  min-height: 100vh;
+  padding: 32px 20px;
+  background:
+    radial-gradient(900px 420px at 15% 10%, rgba(15, 108, 189, 0.2), transparent 60%),
+    radial-gradient(700px 360px at 85% 15%, rgba(88, 165, 92, 0.16), transparent 60%), linear-gradient(180deg, #eef5fc 0%, #f6f9fc 100%);
+}
+.login-card {
+  max-width: 480px;
+  width: 100%;
+  border-radius: 24px !important;
+  border: 1px solid rgba(216, 226, 238, 0.9) !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1) !important;
+}
+.login-card .ant-card-body {
+  padding: 32px !important;
+}
+.login-brand {
+  margin-bottom: 28px !important;
+}
+.login-brand-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0f6cbd, #1a86d6);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 20px rgba(15, 108, 189, 0.25);
+}
+.login-brand-mark img {
+  filter: brightness(0) invert(1);
+}
+.login-hero-title {
+  font-size: 28px !important;
+  letter-spacing: -0.02em;
+}
+
+/* mobile bottom nav polish */
+.app-nav-mobile {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid #e6edf5;
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.06);
+}
+.app-nav-mobile .nav-link.activa {
+  color: #0f6cbd;
+}
+
+@media (max-width: 768px) {
+  .contenido {
+    padding: 20px 16px 28px;
+  }
+  .app-header {
+    padding: 0 16px;
+    height: 64px;
+  }
+  .login-card .ant-card-body {
+    padding: 24px !important;
+  }
+}
+
+/* Forms / cards refinement */
+.ant-form-item-label > label {
+  font-weight: 600;
+  color: #344054;
+}
+.ant-form-item {
+  margin-bottom: 16px;
+}
+.ant-card-head-title {
+  font-weight: 700;
+  color: #17212b;
+}
+.ant-card-hoverable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+}
+.detalle-grid .ant-card,
+.login-card,
+.resumen-card {
+  border-radius: 18px;
+}
+.page-header .ant-typography-secondary {
+  font-size: 14px;
+}
+.ant-alert {
+  border-radius: 12px;
+}
+.ant-modal-content {
+  border-radius: 18px;
+  overflow: hidden;
+}
+.ant-modal-header {
+  margin-bottom: 16px;
+}
+.ant-select-selector,
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-picker,
+.ant-input-number,
+.ant-input-number-group-wrapper {
+  border-radius: 10px !important;
+}
+.ant-input-textarea-affix-wrapper {
+  border-radius: 10px !important;
+}
+.form-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #667085;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
+
+/* General polish all screens */
+.page-header .ant-typography {
+  margin-bottom: 0;
+}
+.page-header h2.ant-typography,
+.page-header .ant-typography-h2 {
+  font-size: 30px !important;
+  font-weight: 800;
+  color: #102033;
+}
+.ant-table-thead > tr > th {
+  font-weight: 700 !important;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.ant-table-tbody > tr:hover > td {
+  background: #f7faff !important;
+}
+.ant-empty-description {
+  color: #667085;
+}
+.ant-segmented {
+  background: #eef3f8;
+  padding: 4px;
+  border-radius: 12px;
+}
+.seg-btn {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.seg-btn.sel-C {
+  background: #ecf8f0;
+}
+.seg-btn.sel-NC {
+  background: #fdebec;
+}
+.seg-btn.sel-NA {
+  background: #f4f6f8;
+}
+.piso-btn {
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-weight: 600;
+}
+.lista-cards .ant-card {
+  border-radius: 16px;
+}
+.topbar-right .usuario {
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 500;
+}
+.kpi-grid .resumen-card,
+.resumenes .resumen-card {
+  min-height: 110px;
+}
+@media (max-width: 768px) {
+  .page-header h2.ant-typography,
+  .page-header .ant-typography-h2 {
+    font-size: 24px !important;
   }
 }

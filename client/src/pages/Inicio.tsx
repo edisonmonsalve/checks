@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Alert, Button, Card, Empty, Select, Space, Tag, Typography } from 'antd';
 import { PlusOutlined, ArrowRightOutlined } from '@ant-design/icons';

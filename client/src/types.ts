@@ -1,4 +1,4 @@
-export interface Sede {
+﻿export interface Sede {
   id: number;
   nombre: string;
   direccion?: string | null;
@@ -23,21 +23,29 @@ export interface ItemLista {
   id: number;
   area: string;
   texto: string;
+  descripcion?: string | null;
+  horario?: string | null;
   critico: number;
   foto_requerida: number;
   orden: number;
 }
 
 export type Resultado = 'C' | 'NC' | 'NA';
+export type AccionTomada = 'apague' | 'desconecte' | 'cerre' | 'reporte' | 'no_aplica';
 export interface ItemInspeccion {
   item_id: number;
   area: string;
   texto: string;
+  descripcion?: string | null;
+  horario?: string | null;
   critico: number;
   foto_requerida: number;
   respuesta_id: number | null;
   resultado: Resultado | null;
   observacion: string | null;
+  accion_tomada: AccionTomada | null;
+  responsable_area: string | null;
+  area_oficina: string | null;
   evidencias: number[];
 }
 export interface Inspeccion {
@@ -51,6 +59,8 @@ export interface Inspeccion {
   fin_at: string | null;
   estado: 'borrador' | 'finalizada' | 'anulada';
   cumplimiento_pct: number | null;
+  confirmacion?: number;
+  firma_nombre?: string | null;
   sede?: string;
   lista?: string;
   responsable?: string;

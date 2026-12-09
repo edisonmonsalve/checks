@@ -326,3 +326,9 @@ Guía completa: [`CONTRIBUTING.md`](CONTRIBUTING.md). Vulnerabilidades: [`SECURI
 ## Licencia
 
 [MIT](LICENSE) © 2026 Edison Monsalve. Requisitos/diseño `docs/` propios del proyecto.
+
+## Privacidad y retención (Ley 1581)
+- Los datos personales (usuarios, responsables, firmas) y evidencias fotográficas se tratan para la operación de auditoría/cierre de sede.
+- Acceso restringido por rol y sede; evidencias servidas solo a usuarios autenticados autorizados.
+- Las evidencias se re-codifican (sin EXIF/GPS). Definir con jurídica el periodo de retención y el procedimiento de supresión/anonimización.
+- Configurar backups cifrados y política de acceso antes de producción.

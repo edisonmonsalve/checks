@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { log, q, run, tx } from '../db.js';
 import { auth, HttpError, id, me, requireRole } from '../http.js';
@@ -9,6 +9,8 @@ r.use(auth);
 export const ItemSchema = z.object({
   area: z.string().trim().min(1).max(80),
   texto: z.string().trim().min(3).max(255),
+  descripcion: z.string().trim().max(2000).nullable().optional(),
+  horario: z.string().trim().max(80).nullable().optional(),
   critico: z.boolean().default(false),
   foto_requerida: z.boolean().default(false),
 });
@@ -30,12 +32,10 @@ export async function crearVersion(cx: any, listaId: number, userId: number, ite
     [listaId, v, userId],
     cx,
   );
-  await log(cx, userId, 'lista_version', ver.insertId, 'publicar', { lista_id: listaId, version: v });
-  let orden = 0;
-  for (const it of items) {
+  for (const [orden, it] of items.entries()) {
     await run(
-      'INSERT INTO lista_items (version_id, area, texto, critico, foto_requerida, orden) VALUES (?,?,?,?,?,?)',
-      [ver.insertId, it.area, it.texto, it.critico ? 1 : 0, it.foto_requerida ? 1 : 0, orden++],
+      'INSERT INTO lista_items (version_id, area, texto, descripcion, horario, critico, foto_requerida, orden) VALUES (?,?,?,?,?,?,?,?)',
+      [ver.insertId, it.area, it.texto, it.descripcion || null, it.horario || null, it.critico ? 1 : 0, it.foto_requerida ? 1 : 0, orden],
       cx,
     );
   }
@@ -59,9 +59,10 @@ r.get('/:id/vigente', async (req, res) => {
   const lid = id(req.params.id);
   const [ver] = await q('SELECT id, version FROM lista_versiones WHERE lista_id = ? AND vigente = 1', [lid]);
   if (!ver) throw new HttpError(404, 'La lista no tiene versión vigente');
-  const items = await q('SELECT id, area, texto, critico, foto_requerida, orden FROM lista_items WHERE version_id = ? ORDER BY orden, id', [
-    ver.id,
-  ]);
+  const items = await q(
+    'SELECT id, area, texto, descripcion, horario, critico, foto_requerida, orden FROM lista_items WHERE version_id = ? ORDER BY orden, id',
+    [ver.id],
+  );
   res.json({ lista_id: lid, version_id: ver.id, version: ver.version, items });
 });
 
