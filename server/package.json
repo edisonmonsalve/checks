@@ -17,6 +17,7 @@
     "seed": "tsx --env-file-if-exists=.env src/seed.ts",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "purgar:evidencias": "node --env-file-if-exists=.env scripts/purgar-evidencias.mjs",
+    "avisar:vencidas": "node --env-file-if-exists=.env scripts/avisar-vencidas.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

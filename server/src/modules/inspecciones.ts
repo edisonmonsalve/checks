@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { log, q, run, tx } from '../db.js';
 import { assertSede, auth, type AuthUser, HttpError, id, inList, me, requireRole, sedesDe } from '../http.js';
+import { notificar } from '../notificaciones.js';
 import { calcularCumplimiento } from '../util.js';
 
 const r = Router();
@@ -180,6 +181,7 @@ r.post('/:id/finalizar', async (req, res) => {
       firma_nombre: z.string().trim().max(120).optional(),
     })
     .parse(req.body ?? {});
+  let criticas = 0;
   const out = await tx(async (cx) => {
     const [i] = await q('SELECT * FROM inspecciones WHERE id = ? FOR UPDATE', [id(req.params.id)], cx);
     if (!i || i.responsable_id !== u.id) throw new HttpError(404, 'InspecciÃ³n no encontrada');
@@ -222,10 +224,23 @@ r.post('/:id/finalizar', async (req, res) => {
         respuesta_id: x.respuesta_id,
         critica: !!x.critico,
       });
+      if (x.critico) criticas++;
     }
     await log(cx, u.id, 'inspeccion', i.id, 'finalizar', { pct, no_conformidades: nc.length, firma_nombre: b.firma_nombre!.trim() });
     return { cumplimiento_pct: pct, no_conformidades: nc.length };
   });
+  if (criticas > 0) {
+    // RF-42: aviso de NC crítica. No bloquea la respuesta si el webhook falla.
+    const [s] = await q<{ nombre: string }>('SELECT s.nombre FROM inspecciones i JOIN sedes s ON s.id = i.sede_id WHERE i.id = ?', [
+      id(req.params.id),
+    ]);
+    void notificar({
+      evento: 'nc_critica',
+      inspeccion_id: id(req.params.id),
+      sede: s?.nombre,
+      criticas,
+    });
+  }
   res.json(out);
 });
 

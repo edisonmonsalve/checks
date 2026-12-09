@@ -12,6 +12,10 @@ const env = z
     DB_TIMEZONE: z.string().default('-05:00'), // Colombia
     JWT_SECRET: z.string().min(32, 'JWT_SECRET debe tener al menos 32 caracteres'),
     UPLOAD_DIR: z.string().default('./uploads'),
+    // Retención de evidencias (política Ley 1581). La usa scripts/purgar-evidencias.mjs.
+    RETENCION_DIAS: z.coerce.number().int().min(30).default(365),
+    // Webhook opcional para avisos (RF-42). Sin URL, no se envían notificaciones.
+    NOTIFICACION_WEBHOOK_URL: z.string().url().optional(),
     // Orígenes permitidos separados por coma. En producción no se admite "*".
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     // true solo si la API está detrás de un proxy de confianza (nginx, balanceador).

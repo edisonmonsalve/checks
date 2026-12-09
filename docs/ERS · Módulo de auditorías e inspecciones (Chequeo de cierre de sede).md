@@ -157,7 +157,7 @@ Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últim
 | RF-39 | Reporte de NC: abiertas, vencidas y tiempo promedio de cierre. | Debería | Hecho |
 | RF-40 | Reporte de reincidencias: ítems con 3 o más NC en el periodo (umbral configurable). | Debería | Hecho |
 | RF-41 | Exportación de reportes a PDF y Excel. | Debería | Parcial (CSV compatible con Excel e impresión a PDF del detalle) |
-| RF-42 | Aviso por correo o mensajería cuando se abre una NC crítica o vence una acción. | Podría | Pendiente |
+| RF-42 | Aviso por correo o mensajería cuando se abre una NC crítica o vence una acción. | Podría | Parcial (webhook configurable) |
 | RF-43 | Registro de auditoría de crear, finalizar, anular y verificar, con usuario y fecha. | Debe | Backend |
 
 ## 5. Requisitos no funcionales
