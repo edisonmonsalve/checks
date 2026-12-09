@@ -44,16 +44,23 @@ const HASH_DUMMY = bcrypt.hashSync('usuario-inexistente', 10);
 
 r.post('/login', limitePorIp, limitePorCuenta, async (req, res) => {
   const { email, password } = z.object({ email: z.string().email(), password: z.string().min(1) }).parse(req.body);
-  const [u] = await q<{ id: number; nombre: string; password_hash: string; rol: Rol; cargo: string | null }>(
-    'SELECT id, nombre, password_hash, rol, cargo FROM users WHERE email = ? AND activo = 1',
+  const [u] = await q<{ id: number; nombre: string; password_hash: string; rol: Rol; cargo: string | null; token_version: number }>(
+    'SELECT id, nombre, password_hash, rol, cargo, token_version FROM users WHERE email = ? AND activo = 1',
     [email],
   );
   const ok = await bcrypt.compare(password, u?.password_hash ?? HASH_DUMMY);
   if (!u || !ok) throw new HttpError(401, 'Credenciales inválidas');
   res.json({
-    token: signToken({ id: u.id, rol: u.rol, nombre: u.nombre }),
+    token: signToken({ id: u.id, rol: u.rol, nombre: u.nombre, tv: u.token_version }),
     usuario: { id: u.id, nombre: u.nombre, rol: u.rol, cargo: u.cargo },
   });
+});
+
+// RF-03: revoca la sesión en el servidor. Al incrementar token_version,
+// todos los tokens emitidos antes dejan de ser válidos.
+r.post('/logout', auth, async (req, res) => {
+  await q('UPDATE users SET token_version = token_version + 1 WHERE id = ?', [me(req).id]);
+  res.status(204).end();
 });
 
 r.get('/me', auth, async (req, res) => {

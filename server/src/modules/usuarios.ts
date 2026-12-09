@@ -79,12 +79,24 @@ r.patch('/:id', requireRole('admin'), async (req, res) => {
     const sets: string[] = [];
     const vals: any[] = [];
     const add = (col: string, v: unknown) => (sets.push(`${col} = ?`), vals.push(v));
+    let revocar = false;
     if (b.nombre !== undefined) add('nombre', b.nombre);
     if (b.email !== undefined) add('email', b.email);
-    if (b.rol !== undefined) add('rol', b.rol);
+    if (b.rol !== undefined) {
+      add('rol', b.rol);
+      if (b.rol !== objetivo.rol) revocar = true;
+    }
     if (b.cargo !== undefined) add('cargo', b.cargo);
-    if (b.activo !== undefined) add('activo', b.activo ? 1 : 0);
-    if (b.password) add('password_hash', await bcrypt.hash(b.password, 10));
+    if (b.activo !== undefined) {
+      add('activo', b.activo ? 1 : 0);
+      if (!b.activo) revocar = true;
+    }
+    if (b.password) {
+      add('password_hash', await bcrypt.hash(b.password, 10));
+      revocar = true;
+    }
+    // Cambios sensibles invalidan las sesiones abiertas de ese usuario.
+    if (revocar) sets.push('token_version = token_version + 1');
     if (sets.length) await run(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...vals, uid], cx);
     if (b.sedes) {
       await run('DELETE FROM usuario_sedes WHERE user_id = ?', [uid], cx);

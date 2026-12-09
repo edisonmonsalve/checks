@@ -9,7 +9,8 @@ CREATE TABLE users (
   password_hash  VARCHAR(100) NOT NULL,
   rol            ENUM('admin','supervisor','operador') NOT NULL DEFAULT 'operador',
   cargo          ENUM('aseo','porteria') NULL,          -- solo informativo para operadores
-  activo         TINYINT(1) NOT NULL DEFAULT 1
+  activo         TINYINT(1) NOT NULL DEFAULT 1,
+  token_version  INT UNSIGNED NOT NULL DEFAULT 0        -- revoca sesiones al incrementarse
 ) ENGINE=InnoDB;
 
 CREATE TABLE sedes (

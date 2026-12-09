@@ -49,7 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    // RF-03: cerrar sesión. (El token es stateless; se descarta y revoca en cliente.)
+    // RF-03: revoca la sesión en el servidor y descarta el token local.
+    void post('/auth/logout').catch(() => undefined);
     tokens.clear();
     setUsuario(null);
   }, []);

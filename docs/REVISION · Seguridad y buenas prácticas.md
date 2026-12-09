@@ -131,7 +131,7 @@ checks/
 | ID | Hallazgo | Ubicación | Impacto | Recomendación | Estado |
 |---|---|---|---|---|---|
 | S1 | Rate limit de login en memoria, sin limpieza y por `email+IP` | `server/src/modules/auth.ts:10-25` | Crecimiento ilimitado del `Map` (DoS), bypass rotando correos, no sirve con varias instancias | Store compartido y cubo por IP; limpieza de expirados | Hecho parcial (Bloque 1) |
-| S2 | JWT en `localStorage` y sin revocación real | `client/src/api.ts:25-30`, `server/src/http.ts:31` | XSS puede robar el token; el token copiado vive 12 h aunque se cierre sesión o se cambie la contraseña | CSP estricta + expiración corta; a medio plazo `token_version` o cookies `httpOnly` + CSRF | Pendiente |
+| S2 | JWT en `localStorage` y sin revocación real | `client/src/api.ts:25-30`, `server/src/http.ts:31` | XSS puede robar el token; el token copiado vive 12 h aunque se cierre sesión o se cambie la contraseña | CSP estricta + expiración corta; a medio plazo `token_version` o cookies `httpOnly` + CSRF | Mitigado (`token_version`, 9 dic 2026); CSP pendiente |
 | S3 | Sin `helmet`, CORS por defecto `*`, sin HTTPS forzado | `server/src/app.ts:16-23`, `server/src/index.ts` | Faltan cabeceras de seguridad; CORS permisivo en producción | `helmet`, `nosniff`, HSTS, allowlist de orígenes, `trust proxy` | Hecho parcial (Bloque 1) |
 | S4 | Evidencias solo validan bytes mágicos; no re-codifican ni quitan EXIF | `server/src/modules/evidencias.ts:13-37` | Metadatos (GPS, rostros) y posibles archivos polyglot; riesgo de privacidad | Re-codificar con `sharp`, eliminar metadatos, limitar dimensiones y cache | Hecho parcial (Bloque 2) |
 | S5 | Subida de evidencia ACPM no exige ser responsable de la acción | `server/src/modules/noconformidades.ts:157-162` | Un supervisor/admin puede adjuntar evidencia a una acción ajena | Exigir `a.responsable_id === u.id` o documentar excepción | Hecho (Bloque 2) |
@@ -195,7 +195,7 @@ checks/
 
 ## 6. Frontend, UX y accesibilidad
 
-- **Token en `localStorage`** y sin reacción global a 401: el usuario ve errores hasta recargar.
+- **Token en `localStorage`**: hay reacción global a 401 y cierre de sesión revocado en servidor (`POST /auth/logout` + `token_version`). Queda pendiente CSP estricta y evaluar cookies `httpOnly`.
 - **`GET /inspecciones/:id` no devuelve `sede`, `lista` ni `responsable`**, pero el cliente los usa (`Chequeo.tsx:59`, `DetalleInspeccion.tsx:30-32`).
 - **`Reportes.tsx` envía `desde`/`hasta` a endpoints que los ignoran** (`reportes.ts:45-70`).
 - **`hoy()` usa UTC** (`DetalleNC.tsx:7`); en Colombia puede adelantar un día.
@@ -207,7 +207,7 @@ checks/
   - Evidencias listadas como “Evidencia #123”.
   - `capture="environment"` puede forzar cámara y limitar galería.
   - Sin vista previa de la foto subida.
-- **Sin compresión en cliente** (RF-24 pendiente); fotos de móvil >5 MB fallan.
+- **Compresión en cliente** implementada (RF-24): reduce a 1600 px y recomprime en JPEG antes de subir.
 - **Sin Error Boundary** en React.
 - **CSP**: estilos inline y Google Fonts complican una CSP estricta.
 

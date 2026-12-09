@@ -9,6 +9,8 @@ export interface AuthUser {
   id: number;
   rol: Rol;
   nombre: string;
+  /** Versión del token: si no coincide con la de la base, la sesión fue revocada. */
+  tv?: number;
 }
 
 declare global {
@@ -39,12 +41,14 @@ export async function auth(req: Request, _res: Response, next: NextFunction) {
   } catch {
     throw new HttpError(401, 'Sesión inválida o vencida');
   }
-  // Revalida contra la base: usuario activo, rol vigente y nombre actual (la sesión no sobrevive a una desactivación).
-  const [u] = await q<{ id: number; rol: Rol; nombre: string; activo: number }>('SELECT id, rol, nombre, activo FROM users WHERE id = ?', [
-    p.id,
-  ]);
-  if (!u || !u.activo) throw new HttpError(401, 'Sesión inválida o vencida');
-  req.user = { id: u.id, rol: u.rol, nombre: u.nombre };
+  // Revalida contra la base: usuario activo, rol vigente y versión de token
+  // (la sesión no sobrevive a una desactivación, cambio de contraseña o cierre).
+  const [u] = await q<{ id: number; rol: Rol; nombre: string; activo: number; token_version: number }>(
+    'SELECT id, rol, nombre, activo, token_version FROM users WHERE id = ?',
+    [p.id],
+  );
+  if (!u || !u.activo || (p.tv ?? 0) !== u.token_version) throw new HttpError(401, 'Sesión inválida o vencida');
+  req.user = { id: u.id, rol: u.rol, nombre: u.nombre, tv: u.token_version };
   next();
 }
 

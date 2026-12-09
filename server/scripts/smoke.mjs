@@ -173,5 +173,13 @@ ok('reincidencias responde', (await api('GET', '/reportes/reincidencias?minimo=2
 ok('operador no ve reportes', (await api('GET', '/reportes/cumplimiento', tOp)).status === 403);
 ok('anular exige supervisor', (await api('POST', `/inspecciones/${insp}/anular`, tOp, { motivo: 'prueba de permisos' })).status === 403);
 
+ok('cerrar sesión revoca el token', (await api('POST', '/auth/logout', tOp)).status === 204);
+ok('el token revocado ya no sirve', (await api('GET', '/auth/me', tOp)).status === 401);
+
+const tOp2 = await login(`carlos.${sufijo}@discol.com`, 'Clave-segura-1');
+await api('PATCH', `/usuarios/${op.data.id}`, admin, { password: 'Otra-clave-9' });
+ok('cambiar contraseña revoca el token anterior', (await api('GET', '/auth/me', tOp2)).status === 401);
+ok('la nueva contraseña permite entrar', !!(await login(`carlos.${sufijo}@discol.com`, 'Otra-clave-9')));
+
 console.log(fallos ? `\n${fallos} comprobaciones fallaron` : '\nTodo en orden');
 process.exit(fallos ? 1 : 0);

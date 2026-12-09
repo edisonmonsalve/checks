@@ -7,7 +7,7 @@ info:
     (`Authorization: Bearer <token>`), validación Zod y ámbito por sede.
     Borrador alineado con el código; revisar antes de publicar como contrato estable.
 servers:
-  - url: http://localhost:3000/api
+  - url: http://localhost:3001/api
     description: Desarrollo local
 tags:
   - name: Auth
@@ -288,6 +288,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Usuario'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cerrar sesión y revocar los tokens del usuario
+      responses:
+        '204':
+          description: Sesión revocada
         '401':
           $ref: '#/components/responses/Unauthorized'
   /usuarios:
