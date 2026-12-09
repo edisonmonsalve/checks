@@ -167,7 +167,7 @@ Resumen verificable (RF/RN + RNF):
 - **RF-43/RNF-11** `auditoria_log` crear/finalizar/anular/verificar/actualizar/subir/eliminar. **Nada se borra en silencio.**
 - **RNF-03** bcrypt + 12 h + validación + mínimo privilegio + rate limit + revocación · **RNF-09** TS strict + tests + CI · **RNF-10** transacciones + `UNIQUE`/`CHECK`/FK · **RNF-13** español + zona horaria Colombia · **RNF-12** env + `.env.example` · **RNF-07** PWA.
 
-**Fuera de v1.0 / pendiente** (ERS §1.2/§10): offline (RF-21), compresión imagen (RF-24), exportar PDF/Excel (RF-41), notificaciones (RF-42), replicar ítem (RF-11, v1.1), RF-03 token revocación server-side, RNF-04 retención jurídica/Ley 1581, validación con DISCOL (§11), **PWA a11y no probada con lector de pantalla**, restauración de respaldo no probada.
+**Fuera de v1.0 / pendiente** (ERS §1.2/§10): offline (RF-21), exportación nativa a PDF/Excel (RF-41; hay CSV compatible con Excel), notificaciones (RF-42), validación con DISCOL (§11), **PWA a11y no probada con lector de pantalla**, restauración de respaldo no probada y aprobación jurídica de la política de retención.
 
 ## API
 
@@ -330,5 +330,6 @@ Guía completa: [`CONTRIBUTING.md`](CONTRIBUTING.md). Vulnerabilidades: [`SECURI
 ## Privacidad y retención (Ley 1581)
 - Los datos personales (usuarios, responsables, firmas) y evidencias fotográficas se tratan para la operación de auditoría/cierre de sede.
 - Acceso restringido por rol y sede; evidencias servidas solo a usuarios autenticados autorizados.
-- Las evidencias se re-codifican (sin EXIF/GPS). Definir con jurídica el periodo de retención y el procedimiento de supresión/anonimización.
+- Las evidencias se re-codifican (sin EXIF/GPS). El plazo y el procedimiento están en [`docs/POLITICA_RETENCION_DATOS.md`](docs/POLITICA_RETENCION_DATOS.md); deben aprobarse con jurídica antes de producción.
+- Purga de evidencias vencidas: `cd server && npm run purgar:evidencias -- --dias=365` (simulación) y `-- --aplicar` para ejecutar. Conserva por defecto las ligadas a NC/acciones abiertas y registra el borrado en auditoría.
 - Configurar backups cifrados y política de acceso antes de producción.

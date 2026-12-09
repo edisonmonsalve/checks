@@ -29,10 +29,10 @@ CHECKS es un monorepo en español con backend Express 5 + TypeScript + Zod + Mar
 | Bloque | Estado |
 |---|---|
 | Bloque 1 · Endurecimiento HTTP y configuración | ✅ Implementado (5 dic 2026) |
-| Bloque 2 · Privacidad y evidencias | ✅ Implementado (5 dic 2026); retención Ley 1581 pendiente |
+| Bloque 2 · Privacidad y evidencias | ✅ Implementado (5 dic 2026); retención Ley 1581: script listo, aprobación legal pendiente |
 | Bloque 3 · Auditoría y trazabilidad | ✅ Implementado (5 dic 2026); `requestId` pendiente |
 | Bloque 4 · Validaciones y reglas de negocio | ✅ Implementado (5 dic 2026) |
-| Bloque 5 · Frontend, UX y accesibilidad | ✅ Implementado (5 dic 2026); retención Ley 1581 pendiente |
+| Bloque 5 · Frontend, UX y accesibilidad | ✅ Implementado (5 dic 2026); retención Ley 1581: script listo, aprobación legal pendiente |
 | Bloque 6 · Calidad, CI y documentación | ✅ Implementado (5 dic 2026); supply chain por SHA pendiente |
 
 ### 1.2 Cambios aplicados en esta iteración (5 dic 2026)
