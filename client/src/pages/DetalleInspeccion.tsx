@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Input, Space, Spin, Tag, Typography } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, PrinterOutlined } from '@ant-design/icons';
 import { get, post, ApiError } from '../api';
 import { useAuth } from '../auth';
 import { EvidenciaImg } from '../components/EvidenciaImg';
@@ -58,6 +58,9 @@ export function DetalleInspeccion() {
           </Paragraph>
         </div>
         <Space wrap>
+          <Button className="no-print" icon={<PrinterOutlined />} onClick={() => window.print()}>
+            Imprimir / PDF
+          </Button>
           <Tag color={insp.estado === 'finalizada' ? 'success' : insp.estado === 'anulada' ? 'error' : 'processing'}>{insp.estado}</Tag>
           {insp.cumplimiento_pct != null && <Tag color="blue">{insp.cumplimiento_pct} %</Tag>}
         </Space>

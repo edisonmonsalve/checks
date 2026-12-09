@@ -1354,3 +1354,33 @@ body {
     font-size: 24px !important;
   }
 }
+@media print {
+  .app-header,
+  .app-nav,
+  .skip-link,
+  .no-print {
+    display: none !important;
+  }
+  .app-shell,
+  .contenido {
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .contenido {
+    max-width: none !important;
+    width: 100% !important;
+  }
+  .ant-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border: 1px solid #d9d9d9 !important;
+  }
+  .galeria-evidencias img {
+    max-width: 220px;
+    max-height: 220px;
+  }
+  a[href]::after {
+    content: '';
+  }
+}
