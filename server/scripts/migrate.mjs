@@ -16,6 +16,14 @@ const dir = fileURLToPath(new URL('../db/migrations', import.meta.url));
 const schemaPath = fileURLToPath(new URL('../db/schema.sql', import.meta.url));
 const dbName = process.env.DB_NAME ?? 'auditorias';
 
+// Hash estable: ignora BOM y normaliza finales de línea (CRLF -> LF) para que
+// el checksum no dependa del sistema operativo.
+const hashSql = (sql) =>
+  createHash('sha256')
+    .update(sql.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'))
+    .digest('hex');
+const leerSql = async (path) => (await readFile(path, 'utf8')).replace(/^\uFEFF/, '');
+
 const conn = await mysql.createConnection({
   host: process.env.DB_HOST ?? '127.0.0.1',
   port: Number(process.env.DB_PORT ?? 3306),
@@ -39,13 +47,12 @@ if (bdVacia) {
     await conn.end();
     process.exit(0);
   }
-  const schema = (await readFile(schemaPath, 'utf8')).replace(/^\uFEFF/, '');
+  const schema = await leerSql(schemaPath);
   console.log(`→ Base "${dbName}" vacía: aplicando db/schema.sql…`);
   await conn.query(schema);
   for (const nombre of archivos) {
-    const sql = (await readFile(join(dir, nombre), 'utf8')).replace(/^\uFEFF/, '');
-    const sha256 = createHash('sha256').update(sql).digest('hex');
-    await conn.query('INSERT IGNORE INTO schema_migrations (nombre, sha256) VALUES (?, ?)', [nombre, sha256]);
+    const sql = await leerSql(join(dir, nombre));
+    await conn.query('INSERT IGNORE INTO schema_migrations (nombre, sha256) VALUES (?, ?)', [nombre, hashSql(sql)]);
   }
   await conn.end();
   console.log(`Esquema aplicado. ${archivos.length} migración(es) marcadas como baseline.`);
@@ -67,8 +74,8 @@ let pendientes = 0;
 let fallos = 0;
 
 for (const nombre of archivos) {
-  const sql = (await readFile(join(dir, nombre), 'utf8')).replace(/^\uFEFF/, '');
-  const sha256 = createHash('sha256').update(sql).digest('hex');
+  const sql = await leerSql(join(dir, nombre));
+  const sha256 = hashSql(sql);
   const previa = aplicadas.get(nombre);
 
   if (previa) {
@@ -76,7 +83,7 @@ for (const nombre of archivos) {
       console.error(`✗ ${nombre}: el archivo cambió después de aplicarse (checksum distinto). Crea una migración nueva.`);
       fallos++;
     } else {
-      console.log(`· ${nombre}: ya aplicada`);
+      console.log(`✓ ${nombre}: ya aplicada`);
     }
     continue;
   }
@@ -88,7 +95,7 @@ for (const nombre of archivos) {
   }
 
   if (baseline) {
-    console.log(`↷ ${nombre}: marcada como aplicada (baseline)`);
+    console.log(`• ${nombre}: marcada como aplicada (baseline)`);
   } else {
     console.log(`→ ${nombre}: aplicando…`);
     try {

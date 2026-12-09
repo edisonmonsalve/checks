@@ -1,7 +1,7 @@
-# Fines de línea consistentes; scripts shell siempre LF (no romper en Windows/CI).
 * text=auto eol=lf
-*.sh text eol=lf
 *.png binary
 *.jpg binary
 *.jpeg binary
-*.zip binary
+*.ico binary
+*.woff binary
+*.woff2 binary

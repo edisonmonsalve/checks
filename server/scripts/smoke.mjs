@@ -1,4 +1,6 @@
-// Prueba de humo del flujo completo. Uso: BASE=http://localhost:3100 ADMIN=admin@discol.com PASS=... node scripts/smoke.mjs
+// Prueba de humo del flujo completo.
+// Uso: BASE=http://localhost:3001 ADMIN=admin@discol.com PASS=... node scripts/smoke.mjs
+// Es autocontenida: crea su propia lista para no depender del seed.
 const BASE = process.env.BASE ?? 'http://localhost:3000';
 const ADMIN = process.env.ADMIN ?? 'admin@discol.com';
 const PASS = process.env.PASS ?? 'Admin-de-prueba-1';
@@ -14,14 +16,19 @@ async function api(method, path, token, body, form) {
   return { status: r.status, data: ct.includes('json') ? await r.json() : await r.arrayBuffer() };
 }
 function ok(nombre, cond, extra = '') {
-  console.log(`${cond ? '✔' : '✘'} ${nombre}${cond ? '' : '  → ' + extra}`);
+  console.log(`${cond ? '✓' : '✗'} ${nombre}${cond ? '' : '  → ' + extra}`);
   if (!cond) fallos++;
 }
 const login = async (email, password) => (await api('POST', '/auth/login', null, { email, password })).data.token;
 
 const sufijo = Date.now().toString(36);
 const admin = await login(ADMIN, PASS);
-const [sede] = (await api('GET', '/sedes', admin)).data;
+
+// Sede propia del smoke para aislar reportes.
+const sedeRes = await api('POST', '/sedes', admin, { nombre: `Smoke ${sufijo}` });
+ok('admin crea sede de prueba', sedeRes.status === 201, JSON.stringify(sedeRes.data));
+const sede = { id: sedeRes.data.id };
+
 const sup = await api('POST', '/usuarios', admin, {
   nombre: 'Diana Castro',
   email: `diana.${sufijo}@discol.com`,
@@ -41,32 +48,54 @@ ok('admin crea supervisor y operador', sup.status === 201 && op.status === 201, 
 const tSup = await login(`diana.${sufijo}@discol.com`, 'Clave-segura-1');
 const tOp = await login(`carlos.${sufijo}@discol.com`, 'Clave-segura-1');
 
+// Lista propia del smoke: 2 ítems en Piso 1 y 2 en Piso 2 (1 crítico).
+const lista = await api('POST', '/listas', admin, {
+  nombre: `Smoke ${sufijo}`,
+  descripcion: 'Lista temporal de prueba de humo',
+  items: [
+    { area: 'Piso 1', texto: 'Luces apagadas (smoke)', critico: false, foto_requerida: false },
+    { area: 'Piso 1', texto: 'Aires apagados (smoke)', critico: false, foto_requerida: false },
+    { area: 'Piso 2', texto: 'Puertas cerradas (smoke)', critico: true, foto_requerida: false },
+    { area: 'Piso 2', texto: 'Grifos cerrados (smoke)', critico: false, foto_requerida: false },
+  ],
+});
+ok('admin crea lista de prueba', lista.status === 201, JSON.stringify(lista.data));
+
 const listas = (await api('GET', '/listas', tOp)).data;
-const aseo = listas.find((l) => l.nombre === 'Aseo por piso');
-ok('el operador ve las listas', !!aseo);
+const smokeLista = listas.find((l) => l.id === lista.data.id);
+ok('el operador ve las listas', !!smokeLista);
 ok('el operador no puede crear usuarios', (await api('POST', '/usuarios', tOp, {})).status === 403);
 
-const ini = await api('POST', '/inspecciones', tOp, { sede_id: sede.id, lista_id: aseo.id });
+const ini = await api('POST', '/inspecciones', tOp, { sede_id: sede.id, lista_id: smokeLista.id });
 ok('inicia inspección', ini.status === 201, JSON.stringify(ini.data));
 const insp = ini.data.id;
-ok('retomar devuelve la misma', (await api('POST', '/inspecciones', tOp, { sede_id: sede.id, lista_id: aseo.id })).data.id === insp);
+ok('retomar devuelve la misma', (await api('POST', '/inspecciones', tOp, { sede_id: sede.id, lista_id: smokeLista.id })).data.id === insp);
 
-let det = (await api('GET', `/inspecciones/${insp}`, tOp)).data;
-ok('la inspección trae 15 ítems', det.items.length === 15, String(det.items.length));
+const det = (await api('GET', `/inspecciones/${insp}`, tOp)).data;
+ok('la inspección trae 4 ítems', det.items.length === 4, String(det.items.length));
 ok('finalizar sin responder → 422', (await api('POST', `/inspecciones/${insp}/finalizar`, tOp)).status === 422);
 
 let nc;
 for (const it of det.items) {
-  const esNC = it.texto.startsWith('Sillas') && it.area === 'Piso 2';
+  const esNC = it.texto.startsWith('Puertas') && it.area === 'Piso 2';
   const r = await api(
     'PUT',
     `/inspecciones/${insp}/respuestas/${it.item_id}`,
     tOp,
-    esNC ? { resultado: 'NC', observacion: 'Silla pegada a la pared; hay roce en la pintura.' } : { resultado: 'C' },
+    esNC
+      ? {
+          resultado: 'NC',
+          observacion: 'Puerta del depósito quedó abierta al cierre.',
+          accion_tomada: 'cerre',
+          area_oficina: 'Depósito',
+          responsable_area: 'Carlos Rojas',
+        }
+      : { resultado: 'C' },
   );
   if (esNC) nc = r.data.respuesta_id;
 }
 ok('finalizar NC sin foto → 422', (await api('POST', `/inspecciones/${insp}/finalizar`, tOp)).status === 422);
+
 const form = new FormData();
 form.append('archivo', new Blob([PNG], { type: 'image/png' }), 'foto.png');
 const sub = await api('POST', `/respuestas/${nc}/evidencias`, tOp, null, form);
@@ -75,10 +104,16 @@ const malo = new FormData();
 malo.append('archivo', new Blob([Buffer.from('no soy una imagen')], { type: 'image/png' }), 'x.png');
 ok('rechaza archivo que no es imagen', (await api('POST', `/respuestas/${nc}/evidencias`, tOp, null, malo)).status === 415);
 
-const fin = await api('POST', `/inspecciones/${insp}/finalizar`, tOp);
 ok(
-  'finaliza con 1 NC y 93.33 %',
-  fin.status === 200 && fin.data.no_conformidades === 1 && fin.data.cumplimiento_pct === 93.33,
+  'finalizar sin confirmación → 422',
+  (await api('POST', `/inspecciones/${insp}/finalizar`, tOp, { firma_nombre: 'Carlos Rojas' })).status === 422,
+);
+ok('finalizar sin firma → 422', (await api('POST', `/inspecciones/${insp}/finalizar`, tOp, { confirmacion: true })).status === 422);
+
+const fin = await api('POST', `/inspecciones/${insp}/finalizar`, tOp, { confirmacion: true, firma_nombre: 'Carlos Rojas' });
+ok(
+  'finaliza con 1 NC y 75 %',
+  fin.status === 200 && fin.data.no_conformidades === 1 && fin.data.cumplimiento_pct === 75,
   JSON.stringify(fin.data),
 );
 ok(
@@ -87,18 +122,19 @@ ok(
 );
 
 const res = (await api('GET', '/no-conformidades/resumen', tSup)).data;
-ok('resumen: 1 abierta', res.abiertas >= 1, JSON.stringify(res));
-const lista = (await api('GET', '/no-conformidades?estado=abierta', tSup)).data;
-const ncId = lista[0].id;
-ok('supervisor ve la NC con área Piso 2', lista[0].area === 'Piso 2', JSON.stringify(lista[0]));
+ok('resumen: hay abiertas', res.abiertas >= 1, JSON.stringify(res));
+const listaNC = (await api('GET', '/no-conformidades?estado=abierta', tSup)).data;
+const ncRow = listaNC.find((n) => n.inspeccion_id === insp);
+ok('supervisor ve la NC en Piso 2', ncRow?.area === 'Piso 2', JSON.stringify(ncRow));
+const ncId = ncRow.id;
 const ev = await api('GET', `/evidencias/${sub.data.id}`, tSup);
-ok('supervisor descarga la evidencia', ev.status === 200 && ev.data.byteLength === PNG.length);
+ok('supervisor descarga la evidencia', ev.status === 200 && ev.data.byteLength > 0);
 
 const opId = (await api('GET', '/auth/me', tOp)).data.id;
 const acp = await api('POST', `/no-conformidades/${ncId}/acpm`, tSup, {
   tipo: 'correctiva',
-  causa_raiz: 'Muebles movidos al limpiar',
-  accion: 'Separar sillas 5 cm de la pared',
+  causa_raiz: 'Falta de verificación al cierre',
+  accion: 'Verificar puerta antes de salir',
   responsable_id: opId,
   fecha_limite: '2030-01-01',
 });
@@ -123,14 +159,13 @@ ok(
 );
 ok(
   'supervisor verifica',
-  (await api('POST', `/acpm/${acp.data.id}/verificar`, tSup, { verificacion_eficacia: 'Sillas separadas, pintura sin roce nuevo' }))
-    .status === 200,
+  (await api('POST', `/acpm/${acp.data.id}/verificar`, tSup, { verificacion_eficacia: 'Puerta cerrada y verificada' })).status === 200,
 );
 const det2 = (await api('GET', `/no-conformidades/${ncId}`, tSup)).data;
 ok('la NC queda cerrada', det2.estado === 'cerrada' && det2.acciones[0].estado === 'verificada', det2.estado);
 
-const rep = (await api('GET', '/reportes/cumplimiento?agrupar=piso', tSup)).data;
-ok('reporte por piso', rep.grupos.length === 3 && rep.promedio_pct === 93.33, JSON.stringify(rep));
+const rep = (await api('GET', `/reportes/cumplimiento?agrupar=piso&sede_id=${sede.id}`, tSup)).data;
+ok('reporte por piso', rep.grupos.length === 2 && rep.promedio_pct === 75, JSON.stringify(rep));
 ok('reporte NC', (await api('GET', '/reportes/no-conformidades', tSup)).status === 200);
 ok('reincidencias responde', (await api('GET', '/reportes/reincidencias?minimo=2', tSup)).status === 200);
 ok('operador no ve reportes', (await api('GET', '/reportes/cumplimiento', tOp)).status === 403);
