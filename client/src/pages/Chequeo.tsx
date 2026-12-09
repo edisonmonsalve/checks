@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
-import { Alert, Button, Card, Checkbox, Input, Modal, Progress, Space, Spin, Tag, Typography } from 'antd';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Alert, Button, Checkbox, Input, Modal, Spin } from 'antd';
 import { CheckCircleFilled, CloseCircleFilled, MinusCircleFilled } from '@ant-design/icons';
 import { get, put, post, ApiError } from '../api';
+import { PageHeader } from '../components/PageHeader';
 import type { Inspeccion, ItemInspeccion, Resultado } from '../types';
 
-const { Title, Text, Paragraph } = Typography;
+function estadoInfo(estado: string) {
+  if (estado === 'finalizada') return { clase: 'ok', label: 'Finalizada' };
+  if (estado === 'anulada') return { clase: 'nc', label: 'Anulada' };
+  return { clase: 'info', label: 'Borrador' };
+}
+
+function resultadoInfo(r: Resultado) {
+  if (r === 'C') return { clase: 'ok', label: 'Cumple' };
+  if (r === 'NC') return { clase: 'nc', label: 'No cumple' };
+  return { clase: 'neutral', label: 'N/A' };
+}
 
 export function Chequeo() {
   const { id } = useParams();
@@ -79,61 +90,63 @@ export function Chequeo() {
 
   if (!insp) {
     return (
-      <div style={{ padding: 48, textAlign: 'center' }}>
-        <Spin size="large" />
+      <div className="page">
+        <div className="empty-panel">
+          <Spin size="large" />
+        </div>
       </div>
     );
   }
 
+  const est = estadoInfo(insp.estado);
+
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <Title level={2} style={{ marginBottom: 4 }}>
-            Chequeo por piso
-          </Title>
-          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            {insp.lista ?? 'Lista'} · {insp.sede ?? `Sede ${insp.sede_id}`}
-          </Paragraph>
+    <div className="page">
+      <PageHeader
+        eyebrow={`${insp.lista ?? 'Lista'} · ${insp.sede ?? `Sede ${insp.sede_id}`}`}
+        title={pisoActivo || 'Chequeo por piso'}
+        subtitle={`Chequeo N.º ${insp.id}`}
+        actions={
+          <>
+            <span className={`pill ${est.clase}`}>{est.label}</span>
+            {!editable && (
+              <Link to={`/inspecciones/${id}/detalle`}>
+                <Button size="small">Ver detalle</Button>
+              </Link>
+            )}
+          </>
+        }
+      >
+        <div
+          className="hero-progress"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={respondidos}
+          aria-label={`Avance: ${respondidos} de ${total} ítems respondidos`}
+        >
+          <div className="progress-track">
+            <span style={{ width: `${pct}%` }} />
+          </div>
+          <div className="progress-meta">
+            {respondidos} de {total} ítems respondidos · {pendientes} pendiente(s)
+          </div>
         </div>
-        <Tag color={insp.estado === 'finalizada' ? 'success' : insp.estado === 'anulada' ? 'error' : 'processing'}>
-          {insp.estado === 'finalizada' ? 'Finalizada' : insp.estado === 'anulada' ? 'Anulada' : 'Borrador'}
-        </Tag>
-      </div>
+      </PageHeader>
 
-      <Card style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
-          <Text strong>Avance</Text>
-          <Text type="secondary">
-            {respondidos} de {total} respondidos · {pendientes} pendientes
-          </Text>
-        </div>
-        <Progress
-          percent={pct}
-          status={insp.estado === 'anulada' ? 'exception' : pct === 100 ? 'success' : 'active'}
-          aria-label={`Avance: ${respondidos} de ${total}`}
-        />
-      </Card>
-
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}
-      {msg && <Alert type="success" showIcon message={msg} style={{ marginBottom: 16 }} />}
+      {error && <Alert type="error" showIcon title={error} closable onClose={() => setError('')} />}
+      {msg && <Alert type="success" showIcon title={msg} />}
 
       {!editable && (
         <Alert
           type={insp.estado === 'finalizada' ? 'success' : 'warning'}
           showIcon
-          style={{ marginBottom: 16 }}
-          message={insp.estado === 'finalizada' ? `Chequeo finalizado · ${insp.cumplimiento_pct ?? ''} %` : 'Chequeo anulado'}
+          title={insp.estado === 'finalizada' ? `Chequeo finalizado · ${insp.cumplimiento_pct ?? ''} %` : 'Chequeo anulado'}
           description={insp.anulada_motivo ? `Motivo: ${insp.anulada_motivo}` : undefined}
-          action={
-            <Link to={`/inspecciones/${id}/detalle`}>
-              <Button size="small">Ver detalle</Button>
-            </Link>
-          }
         />
       )}
 
-      <div className="pisos" role="group" aria-label="Pisos">
+      <div className="pisos" role="group" aria-label="Pisos y áreas">
         {pisos.map((p) => {
           const hechos = items.filter((i) => i.area === p && i.resultado).length;
           const tot = items.filter((i) => i.area === p).length;
@@ -151,77 +164,83 @@ export function Chequeo() {
         })}
       </div>
 
-      <div className="lista-cards">
-        {itemsPiso.map((it) => (
-          <Card key={it.item_id} className={`item ${it.resultado ?? ''}`} size="small">
-            <Space size={[6, 6]} wrap style={{ marginBottom: 8 }}>
-              {it.critico ? <Tag color="error">Crítico</Tag> : null}
-              {it.foto_requerida ? <Tag color="blue">Foto requerida</Tag> : null}
-              {it.resultado && <Tag color={colorResultado(it.resultado)}>{etiquetaResultado(it.resultado)}</Tag>}
-            </Space>
+      <div className="stack">
+        {itemsPiso.map((it) => {
+          const res = it.resultado ? resultadoInfo(it.resultado) : null;
+          return (
+            <article key={it.item_id} className={`item ${it.resultado ?? ''}`}>
+              {it.critico || it.foto_requerida || res ? (
+                <div className="item-tags">
+                  {it.critico ? <span className="pill nc">Crítico</span> : null}
+                  {it.foto_requerida ? <span className="pill info">Foto requerida</span> : null}
+                  {res ? <span className={`pill ${res.clase}`}>{res.label}</span> : null}
+                </div>
+              ) : null}
 
-            <Paragraph style={{ marginBottom: 4, fontSize: 15 }}>{it.texto}</Paragraph>
-            {it.horario && (
-              <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
-                <Text strong>Horario:</Text> {it.horario}
-              </Text>
-            )}
-            {it.descripcion && (
-              <Paragraph type="secondary" style={{ marginBottom: 8, whiteSpace: 'pre-wrap' }}>
-                {it.descripcion}
-              </Paragraph>
-            )}
-            {it.observacion && (
-              <Paragraph type="secondary" style={{ marginBottom: 8 }}>
-                <Text strong>Obs:</Text> {it.observacion}
-              </Paragraph>
-            )}
-            {it.evidencias.length > 0 && (
-              <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-                {it.evidencias.length} evidencia(s)
-              </Text>
-            )}
+              <h2 className="item-text">{it.texto}</h2>
 
-            <div className="seg-respuesta" role="group" aria-label={`Resultado para ${it.texto}`}>
-              <button
-                type="button"
-                className={it.resultado === 'C' ? 'seg-btn sel-C' : 'seg-btn'}
-                disabled={!editable}
-                onClick={() => responder(it, 'C')}
-              >
-                <CheckCircleFilled /> Cumple
-              </button>
-              <button
-                type="button"
-                className={it.resultado === 'NC' ? 'seg-btn sel-NC' : 'seg-btn'}
-                disabled={!editable}
-                onClick={() => responder(it, 'NC')}
-              >
-                <CloseCircleFilled /> No cumple
-              </button>
-              <button
-                type="button"
-                className={it.resultado === 'NA' ? 'seg-btn sel-NA' : 'seg-btn'}
-                disabled={!editable}
-                onClick={() => responder(it, 'NA')}
-              >
-                <MinusCircleFilled /> No aplica
-              </button>
-            </div>
+              {it.horario && (
+                <p className="item-meta">
+                  <strong>Horario:</strong> {it.horario}
+                </p>
+              )}
+              {it.descripcion && <p className="item-desc">{it.descripcion}</p>}
+              {it.observacion && (
+                <p className="item-obs">
+                  <strong>Obs:</strong> {it.observacion}
+                </p>
+              )}
+              {it.evidencias.length > 0 && (
+                <p className="item-evidence">
+                  {it.evidencias.length} foto(s) de evidencia
+                  {editable && (
+                    <>
+                      {' · '}
+                      <Link to={`/inspecciones/${id}/no-cumple/${it.item_id}`}>Ver y editar</Link>
+                    </>
+                  )}
+                </p>
+              )}
 
-            {it.resultado === 'NC' && editable && (
-              <div style={{ marginTop: 12 }}>
-                <Link to={`/inspecciones/${id}/no-cumple/${it.item_id}`}>
-                  <Button>Observación y foto</Button>
-                </Link>
+              <div className="seg-respuesta" role="group" aria-label={`Resultado para ${it.texto}`}>
+                <button
+                  type="button"
+                  className={it.resultado === 'C' ? 'seg-btn sel-C' : 'seg-btn'}
+                  disabled={!editable}
+                  onClick={() => responder(it, 'C')}
+                >
+                  <CheckCircleFilled /> Cumple
+                </button>
+                <button
+                  type="button"
+                  className={it.resultado === 'NC' ? 'seg-btn sel-NC' : 'seg-btn'}
+                  disabled={!editable}
+                  onClick={() => responder(it, 'NC')}
+                >
+                  <CloseCircleFilled /> No cumple
+                </button>
+                <button
+                  type="button"
+                  className={it.resultado === 'NA' ? 'seg-btn sel-NA' : 'seg-btn'}
+                  disabled={!editable}
+                  onClick={() => responder(it, 'NA')}
+                >
+                  <MinusCircleFilled /> N/A
+                </button>
               </div>
-            )}
-          </Card>
-        ))}
+
+              {it.resultado === 'NC' && editable && (
+                <Link className="item-nc-link" to={`/inspecciones/${id}/no-cumple/${it.item_id}`}>
+                  Agregar observación y foto →
+                </Link>
+              )}
+            </article>
+          );
+        })}
       </div>
 
       {editable && (
-        <div style={{ marginTop: 20, position: 'sticky', bottom: 12 }}>
+        <div className="sticky-cta">
           <Button type="primary" size="large" block disabled={pendientes > 0} onClick={() => setModalFin(true)}>
             {pendientes > 0 ? `Finalizar (faltan ${pendientes})` : 'Finalizar chequeo'}
           </Button>
@@ -238,33 +257,28 @@ export function Chequeo() {
         confirmLoading={busy}
         okButtonProps={{ disabled: !confirmacion || !firmaNombre.trim() }}
       >
-        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <div className="stack-14">
           <Alert
             type="info"
             showIcon
-            message="Al finalizar se calculará el cumplimiento y se generarán las no conformidades de los ítems marcados como No cumple."
+            title="Al finalizar se calculará el cumplimiento y se generarán las no conformidades de los ítems marcados como No cumple."
           />
           <Checkbox checked={confirmacion} onChange={(e) => setConfirmacion(e.target.checked)}>
             Confirmo que recorrí todos los pisos/áreas y que la información registrada es verídica.
           </Checkbox>
           <div>
-            <Text strong>Firma (nombre completo del responsable) *</Text>
+            <label className="field-label" htmlFor="firma">
+              Firma (nombre completo del responsable) *
+            </label>
             <Input
+              id="firma"
               value={firmaNombre}
               onChange={(e) => setFirmaNombre(e.target.value)}
               placeholder="Escribe tu nombre completo"
-              style={{ marginTop: 6 }}
             />
           </div>
-        </Space>
+        </div>
       </Modal>
     </div>
   );
-}
-
-function etiquetaResultado(r: Resultado) {
-  return r === 'C' ? 'Cumple' : r === 'NC' ? 'No cumple' : 'N/A';
-}
-function colorResultado(r: Resultado) {
-  return r === 'C' ? 'success' : r === 'NC' ? 'error' : 'default';
 }

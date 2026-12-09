@@ -1,27 +1,45 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Empty, Select, Space, Statistic, Tag, Typography } from 'antd';
+import { Alert, Button, Empty, Select } from 'antd';
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { ApiError, get } from '../api';
+import { PageHeader } from '../components/PageHeader';
 import type { NCResumen, ResumenNC, Sede } from '../types';
 
-const { Title, Text, Paragraph } = Typography;
+type Quick = 'todas' | 'abiertas' | 'en_ejecucion' | 'vencidas' | 'cerradas';
+
+const quickFiltros: { value: Quick; label: string }[] = [
+  { value: 'todas', label: 'Todas' },
+  { value: 'abiertas', label: 'Abiertas' },
+  { value: 'en_ejecucion', label: 'En ejecución' },
+  { value: 'vencidas', label: 'Vencidas' },
+  { value: 'cerradas', label: 'Cerradas' },
+];
+
+function estadoInfo(estado: string) {
+  if (estado === 'cerrada') return { clase: 'ok', label: 'Cerrada' };
+  if (estado === 'en_ejecucion') return { clase: 'info', label: 'En ejecución' };
+  return { clase: 'warn', label: 'Abierta' };
+}
 
 export function NoConformidades() {
   const [ncs, setNcs] = useState<NCResumen[]>([]);
   const [resumen, setResumen] = useState<ResumenNC | null>(null);
   const [sedes, setSedes] = useState<Sede[]>([]);
-  const [f, setF] = useState({ estado: '', sede_id: '', critica: '', vencidas: '' });
+  const [quick, setQuick] = useState<Quick>('todas');
+  const [f, setF] = useState({ sede_id: '', critica: '' });
   const [page, setPage] = useState(1);
   const [hayMas, setHayMas] = useState(false);
   const [error, setError] = useState('');
 
   const cargar = useCallback(async () => {
     const params = new URLSearchParams({ limit: '20', page: String(page) });
-    if (f.estado) params.set('estado', f.estado);
+    if (quick === 'abiertas') params.set('estado', 'abierta');
+    if (quick === 'en_ejecucion') params.set('estado', 'en_ejecucion');
+    if (quick === 'cerradas') params.set('estado', 'cerrada');
+    if (quick === 'vencidas') params.set('vencidas', '1');
     if (f.sede_id) params.set('sede_id', f.sede_id);
     if (f.critica) params.set('critica', f.critica);
-    if (f.vencidas) params.set('vencidas', f.vencidas);
     try {
       const rows = await get<NCResumen[]>(`/no-conformidades?${params.toString()}`);
       setNcs(rows);
@@ -30,11 +48,12 @@ export function NoConformidades() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No se pudieron cargar las no conformidades');
     }
-  }, [f, page]);
+  }, [quick, f, page]);
 
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
   useEffect(() => {
     get<ResumenNC>('/no-conformidades/resumen')
       .then(setResumen)
@@ -44,145 +63,161 @@ export function NoConformidades() {
       .catch(() => {});
   }, []);
 
-  function cambiarFiltro(campo: keyof typeof f, valor: string) {
+  function cambiarQuick(v: Quick) {
+    setQuick(v);
+    setPage(1);
+  }
+
+  function cambiarFiltro(campo: 'sede_id' | 'critica', valor: string) {
     setF((prev) => ({ ...prev, [campo]: valor }));
     setPage(1);
   }
 
+  function limpiar() {
+    setQuick('todas');
+    setF({ sede_id: '', critica: '' });
+    setPage(1);
+  }
+
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <Title level={2} style={{ marginBottom: 4 }}>
-            No conformidades
-          </Title>
-          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Seguimiento de hallazgos y acciones correctivas/preventivas.
-          </Paragraph>
-        </div>
+    <div className="page">
+      <PageHeader
+        eyebrow="Supervisión"
+        title="No conformidades"
+        subtitle="Seguimiento de hallazgos y acciones correctivas o preventivas."
+      />
+
+      {error && <Alert type="error" showIcon title={error} />}
+
+      <div className="filter-bar" role="group" aria-label="Filtro rápido por estado">
+        {quickFiltros.map((q) => (
+          <button
+            key={q.value}
+            type="button"
+            aria-pressed={quick === q.value}
+            className={quick === q.value ? 'filter-pill activo' : 'filter-pill'}
+            onClick={() => cambiarQuick(q.value)}
+          >
+            {q.label}
+          </button>
+        ))}
       </div>
 
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-
       {resumen && (
-        <div className="grid cols-4" style={{ marginBottom: 16 }}>
-          <Card size="small">
-            <Statistic title="Abiertas" value={resumen.abiertas} />
-          </Card>
-          <Card size="small">
-            <Statistic title="En ejecución" value={resumen.en_ejecucion} />
-          </Card>
-          <Card size="small">
-            <Statistic title="Cerradas" value={resumen.cerradas} />
-          </Card>
-          <Card size="small">
-            <Statistic title="Vencidas" value={resumen.vencidas} valueStyle={{ color: resumen.vencidas > 0 ? '#C0352B' : undefined }} />
-          </Card>
+        <div className="stat-grid">
+          <div className="stat warn">
+            <div className="stat-value">{resumen.abiertas}</div>
+            <div className="stat-label">Abiertas</div>
+          </div>
+          <div className="stat info">
+            <div className="stat-value">{resumen.en_ejecucion}</div>
+            <div className="stat-label">En ejecución</div>
+          </div>
+          <div className="stat nc">
+            <div className="stat-value">{resumen.vencidas}</div>
+            <div className="stat-label">Vencidas</div>
+          </div>
+          <div className="stat ok">
+            <div className="stat-value">{resumen.cerradas}</div>
+            <div className="stat-label">Cerradas</div>
+          </div>
         </div>
       )}
 
-      <Card title="Filtros" style={{ marginBottom: 16 }}>
-        <div className="grid cols-2">
+      <section className="surface">
+        <div className="form-grid cols-2">
           <div>
-            <Text strong>Estado</Text>
+            <label className="field-label" htmlFor="filtro-sede">
+              Sede
+            </label>
             <Select
-              value={f.estado || undefined}
-              allowClear
-              placeholder="Todos"
-              onChange={(v) => cambiarFiltro('estado', v ?? '')}
-              style={{ width: '100%', marginTop: 6 }}
-              options={[
-                { value: 'abierta', label: 'Abierta' },
-                { value: 'en_ejecucion', label: 'En ejecución' },
-                { value: 'cerrada', label: 'Cerrada' },
-              ]}
-            />
-          </div>
-          <div>
-            <Text strong>Sede</Text>
-            <Select
+              id="filtro-sede"
               value={f.sede_id || undefined}
               allowClear
+              showSearch
+              optionFilterProp="label"
               placeholder="Todas"
               onChange={(v) => cambiarFiltro('sede_id', v ?? '')}
-              style={{ width: '100%', marginTop: 6 }}
+              style={{ width: '100%' }}
               options={sedes.map((s) => ({ value: String(s.id), label: s.nombre }))}
             />
           </div>
           <div>
-            <Text strong>Criticidad</Text>
+            <label className="field-label" htmlFor="filtro-critica">
+              Criticidad
+            </label>
             <Select
+              id="filtro-critica"
               value={f.critica || undefined}
               allowClear
               placeholder="Todas"
               onChange={(v) => cambiarFiltro('critica', v ?? '')}
-              style={{ width: '100%', marginTop: 6 }}
+              style={{ width: '100%' }}
               options={[
                 { value: '1', label: 'Crítica' },
                 { value: '0', label: 'No crítica' },
               ]}
             />
           </div>
-          <div>
-            <Text strong>Vencidas</Text>
-            <Select
-              value={f.vencidas || undefined}
-              allowClear
-              placeholder="Todas"
-              onChange={(v) => cambiarFiltro('vencidas', v ?? '')}
-              style={{ width: '100%', marginTop: 6 }}
-              options={[{ value: '1', label: 'Solo vencidas' }]}
-            />
-          </div>
         </div>
-      </Card>
+        {(f.sede_id || f.critica || quick !== 'todas') && (
+          <Button type="link" style={{ paddingLeft: 0, marginTop: 8 }} onClick={limpiar}>
+            Limpiar filtros
+          </Button>
+        )}
+      </section>
 
       {ncs.length === 0 ? (
-        <Card>
-          <Empty description="Sin no conformidades para los filtros seleccionados." />
-        </Card>
+        <section className="panel">
+          <div className="empty-panel">
+            <Empty description="Sin no conformidades para los filtros seleccionados." image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          </div>
+        </section>
       ) : (
-        <div className="lista-cards">
-          {ncs.map((n) => (
-            <Card key={n.id} size="small">
-              <div className="card-inspeccion-body">
-                <div>
-                  <Space size={[6, 6]} wrap style={{ marginBottom: 8 }}>
-                    {n.critica ? <Tag color="error">Crítica</Tag> : <Tag>No crítica</Tag>}
-                    <Tag color={n.estado === 'cerrada' ? 'success' : n.estado === 'en_ejecucion' ? 'processing' : 'warning'}>
-                      {etiquetaEstado(n.estado)}
-                    </Tag>
-                    {n.vencida ? <Tag color="error">Vencida</Tag> : null}
-                  </Space>
-                  <Paragraph style={{ marginBottom: 4 }}>{n.texto}</Paragraph>
-                  <Text type="secondary">
-                    {n.area} · {n.sede}
-                  </Text>
+        <div className="nc-list">
+          {ncs.map((n) => {
+            const est = estadoInfo(n.estado);
+            return (
+              <article className="nc-card" key={n.id}>
+                <div className="nc-head">
+                  <h3 className="nc-title">
+                    NC-{n.id} · {n.texto}
+                  </h3>
+                  <span className={`pill ${est.clase}`}>{est.label}</span>
                 </div>
-                <Link to={`/no-conformidades/${n.id}`}>
-                  <Button>Ver / acciones</Button>
-                </Link>
-              </div>
-            </Card>
-          ))}
+                <p className="nc-meta">
+                  {n.area} · {n.sede}
+                </p>
+                <p className="nc-meta">
+                  {n.responsable ? `Responsable ${n.responsable}` : 'Sin acción asignada'}
+                  {n.fecha_limite ? ` · límite ${n.fecha_limite}` : ''}
+                </p>
+                <div className="nc-foot">
+                  {n.critica ? <span className="pill nc">Crítica</span> : <span className="pill neutral">No crítica</span>}
+                  {n.vencida ? <span className="pill nc">Vencida</span> : null}
+                  <Link to={`/no-conformidades/${n.id}`}>
+                    <Button size="small">Ver / acciones</Button>
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
       {(page > 1 || hayMas) && (
-        <Space style={{ marginTop: 16 }}>
+        <div className="form-actions">
           <Button icon={<LeftOutlined />} disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
             Anterior
           </Button>
-          <Text type="secondary">Página {page}</Text>
+          <span className="muted" style={{ alignSelf: 'center' }}>
+            Página {page}
+          </span>
           <Button icon={<RightOutlined />} disabled={!hayMas} onClick={() => setPage((p) => p + 1)}>
             Siguiente
           </Button>
-        </Space>
+        </div>
       )}
     </div>
   );
-}
-
-function etiquetaEstado(e: string) {
-  return e === 'abierta' ? 'Abierta' : e === 'en_ejecucion' ? 'En ejecución' : 'Cerrada';
 }

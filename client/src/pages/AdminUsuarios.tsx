@@ -1,31 +1,87 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Input, Select, Space, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Input, Modal, Select, Switch, Table } from 'antd';
 import { get, post, patch, ApiError } from '../api';
+import { AdminTabs } from '../components/AdminTabs';
+import { PageHeader } from '../components/PageHeader';
 import type { UsuarioAdmin, Sede } from '../types';
 
-interface EdicionUsuario {
-  id: number;
+interface UsuarioForm {
   nombre: string;
   email: string;
+  password: string;
   rol: string;
   cargo: string;
   activo: boolean;
-  password: string;
   sedes: number[];
 }
-const { Title, Text } = Typography;
+
+interface UsuarioModal {
+  modo: 'crear' | 'editar';
+  id?: number;
+  form: UsuarioForm;
+}
+
+type Filtro = 'todos' | 'aseo' | 'porteria' | 'supervisor' | 'admin';
+
+const roles = [
+  { value: 'operador', label: 'Operador' },
+  { value: 'supervisor', label: 'Supervisor' },
+  { value: 'admin', label: 'Administrador' },
+];
+
+const cargos = [
+  { value: '', label: '—' },
+  { value: 'aseo', label: 'Aseo' },
+  { value: 'porteria', label: 'Portería' },
+];
+
+const filtros: { value: Filtro; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'aseo', label: 'Aseo' },
+  { value: 'porteria', label: 'Portería' },
+  { value: 'supervisor', label: 'Supervisor' },
+  { value: 'admin', label: 'Administrador' },
+];
+
+const formVacio: UsuarioForm = {
+  nombre: '',
+  email: '',
+  password: '',
+  rol: 'operador',
+  cargo: '',
+  activo: true,
+  sedes: [],
+};
+
+function cargoLabel(cargo: string | null) {
+  if (cargo === 'aseo') return 'Aseo';
+  if (cargo === 'porteria') return 'Portería';
+  return '—';
+}
+
+function rolLabel(rol: string) {
+  if (rol === 'admin') return 'Administrador';
+  if (rol === 'supervisor') return 'Supervisor';
+  return 'Operador';
+}
 
 export function AdminUsuarios() {
   const [usuarios, setUsuarios] = useState<UsuarioAdmin[]>([]);
   const [sedes, setSedes] = useState<Sede[]>([]);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
-  const [edit, setEdit] = useState<EdicionUsuario | null>(null);
-  const [f, setF] = useState({ nombre: '', email: '', password: '', rol: 'operador', cargo: '', sedes: [] as number[] });
+  const [filtro, setFiltro] = useState<Filtro>('todos');
+  const [modal, setModal] = useState<UsuarioModal | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const cargar = useCallback(async () => {
-    setUsuarios(await get<UsuarioAdmin[]>('/usuarios'));
+    try {
+      setUsuarios(await get<UsuarioAdmin[]>('/usuarios'));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudieron cargar los usuarios');
+    }
   }, []);
+
   useEffect(() => {
     void cargar();
     get<Sede[]>('/sedes')
@@ -33,256 +89,291 @@ export function AdminUsuarios() {
       .catch(() => {});
   }, [cargar]);
 
-  async function crear() {
+  function abrirNuevo() {
     setError('');
     setMensaje('');
-    try {
-      await post('/usuarios', {
-        nombre: f.nombre,
-        email: f.email,
-        password: f.password,
-        rol: f.rol,
-        cargo: f.cargo || null,
-        sedes: f.sedes,
-      });
-      setF({ nombre: '', email: '', password: '', rol: 'operador', cargo: '', sedes: [] });
-      await cargar();
-      setMensaje('Usuario creado');
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo crear');
-    }
+    setModal({ modo: 'crear', form: { ...formVacio } });
   }
 
   function abrirEdicion(u: UsuarioAdmin) {
     setError('');
     setMensaje('');
-    const nombres = (u.sedes ?? '').split(',').map((s) => s.trim());
-    setEdit({
+    const nombres = (u.sedes ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    setModal({
+      modo: 'editar',
       id: u.id,
-      nombre: u.nombre,
-      email: u.email,
-      rol: u.rol,
-      cargo: u.cargo ?? '',
-      activo: !!u.activo,
-      password: '',
-      sedes: sedes.filter((s) => nombres.includes(s.nombre)).map((s) => s.id),
+      form: {
+        nombre: u.nombre,
+        email: u.email,
+        password: '',
+        rol: u.rol,
+        cargo: u.cargo ?? '',
+        activo: !!u.activo,
+        sedes: sedes.filter((s) => nombres.includes(s.nombre)).map((s) => s.id),
+      },
     });
   }
 
-  async function guardarEdicion() {
-    if (!edit) return;
+  async function guardar() {
+    if (!modal) return;
+    const f = modal.form;
+    if (f.nombre.trim().length < 2 || !f.email.trim()) {
+      setError('El nombre y el correo son obligatorios.');
+      return;
+    }
+    if (modal.modo === 'crear' && f.password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    setBusy(true);
     setError('');
     setMensaje('');
     try {
-      await patch(`/usuarios/${edit.id}`, {
-        nombre: edit.nombre,
-        email: edit.email,
-        rol: edit.rol,
-        cargo: edit.cargo || null,
-        activo: edit.activo,
-        sedes: edit.sedes,
-        ...(edit.password ? { password: edit.password } : {}),
-      });
-      setEdit(null);
+      const body = {
+        nombre: f.nombre.trim(),
+        email: f.email.trim(),
+        rol: f.rol,
+        cargo: f.cargo || null,
+        activo: f.activo,
+        sedes: f.sedes,
+        ...(f.password ? { password: f.password } : {}),
+      };
+      if (modal.modo === 'crear') await post('/usuarios', body);
+      else await patch(`/usuarios/${modal.id}`, body);
+      setModal(null);
       await cargar();
-      setMensaje('Usuario actualizado');
+      setMensaje(modal.modo === 'crear' ? 'Usuario creado.' : 'Usuario actualizado.');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo actualizar el usuario');
+      setError(e instanceof ApiError ? e.message : 'No se pudo guardar el usuario');
+    } finally {
+      setBusy(false);
     }
   }
 
-  async function toggleActivo(u: UsuarioAdmin) {
-    setError('');
-    setMensaje('');
-    try {
-      await patch(`/usuarios/${u.id}`, { activo: !u.activo });
-      await cargar();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo cambiar el estado');
-    }
-  }
-
-  async function cambiarRol(u: UsuarioAdmin, rol: string) {
-    setError('');
-    setMensaje('');
-    try {
-      await patch(`/usuarios/${u.id}`, { rol });
-      await cargar();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'No se pudo cambiar el rol');
-    }
-  }
-
-  const roles = [
-    { value: 'operador', label: 'Operador' },
-    { value: 'supervisor', label: 'Supervisor' },
-    { value: 'admin', label: 'Administrador' },
-  ];
-  const cargos = [
-    { value: '', label: '—' },
-    { value: 'aseo', label: 'Aseo' },
-    { value: 'porteria', label: 'Portería' },
-  ];
+  const visibles = usuarios.filter((u) => {
+    if (filtro === 'todos') return true;
+    if (filtro === 'aseo' || filtro === 'porteria') return u.cargo === filtro;
+    return u.rol === filtro;
+  });
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <Title level={2} style={{ marginBottom: 4 }}>
-            Admin: usuarios y roles
-          </Title>
-          <Text type="secondary">Gestiona acceso, roles, cargos y sedes asignadas.</Text>
-        </div>
+    <div className="page">
+      <PageHeader
+        eyebrow="Administración"
+        title="Usuarios y roles"
+        subtitle="Define quién llena chequeos, quién los revisa y a qué sedes accede cada persona."
+        actions={
+          <Button type="primary" onClick={abrirNuevo}>
+            Nuevo usuario
+          </Button>
+        }
+      />
+
+      <AdminTabs />
+
+      {error && <Alert type="error" showIcon title={error} closable onClose={() => setError('')} />}
+      {mensaje && <Alert type="success" showIcon title={mensaje} closable onClose={() => setMensaje('')} />}
+
+      <div className="filter-bar" role="group" aria-label="Filtrar usuarios">
+        {filtros.map((r) => (
+          <button
+            key={r.value}
+            type="button"
+            aria-pressed={filtro === r.value}
+            className={filtro === r.value ? 'filter-pill activo' : 'filter-pill'}
+            onClick={() => setFiltro(r.value)}
+          >
+            {r.label}
+          </button>
+        ))}
       </div>
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-      {mensaje && <Alert type="success" showIcon message={mensaje} style={{ marginBottom: 16 }} />}
 
-      <Card title="Usuarios" style={{ marginBottom: 16 }}>
-        <Table
-          rowKey="id"
-          dataSource={usuarios}
-          pagination={false}
-          size="middle"
-          scroll={{ x: 900 }}
-          columns={[
-            { title: 'Nombre', dataIndex: 'nombre' },
-            { title: 'Correo', dataIndex: 'email' },
-            {
-              title: 'Rol',
-              dataIndex: 'rol',
-              render: (_: unknown, u: UsuarioAdmin) => (
-                <Select value={u.rol} onChange={(v) => cambiarRol(u, v)} options={roles} style={{ width: 150 }} />
-              ),
-            },
-            { title: 'Cargo', dataIndex: 'cargo', render: (v: string | null) => v || '—' },
-            { title: 'Sedes', dataIndex: 'sedes', render: (v: string | null) => <Text type="secondary">{v ?? ''}</Text> },
-            { title: 'Estado', dataIndex: 'activo', render: (v: number) => (v ? <Tag color="success">Activo</Tag> : <Tag>Inactivo</Tag>) },
-            {
-              title: 'Acciones',
-              key: 'acciones',
-              render: (_: unknown, u: UsuarioAdmin) => (
-                <Space wrap>
-                  <Button onClick={() => abrirEdicion(u)}>Editar</Button>
-                  <Button onClick={() => toggleActivo(u)}>{u.activo ? 'Desactivar' : 'Activar'}</Button>
-                </Space>
-              ),
-            },
-          ]}
-        />
-      </Card>
+      <div className="users-split">
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">Usuarios</span>
+            <span className="panel-sub">
+              {visibles.length} de {usuarios.length}
+            </span>
+          </div>
+          <div className="table-wrap">
+            <Table
+              rowKey="id"
+              dataSource={visibles}
+              pagination={false}
+              size="middle"
+              scroll={{ x: 700 }}
+              columns={[
+                {
+                  title: 'Usuario',
+                  dataIndex: 'nombre',
+                  render: (_: unknown, u: UsuarioAdmin) => (
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{u.nombre}</div>
+                      <div className="muted">{u.email}</div>
+                    </div>
+                  ),
+                },
+                {
+                  title: 'Rol',
+                  dataIndex: 'rol',
+                  width: 150,
+                  render: (_: unknown, u: UsuarioAdmin) => (
+                    <div>
+                      <div>{rolLabel(u.rol)}</div>
+                      {u.cargo ? <div className="muted">{cargoLabel(u.cargo)}</div> : null}
+                    </div>
+                  ),
+                },
+                {
+                  title: 'Sedes',
+                  dataIndex: 'sedes',
+                  width: 170,
+                  render: (v: string | null) => <span className="muted">{v || 'Todas'}</span>,
+                },
+                {
+                  title: 'Estado',
+                  dataIndex: 'activo',
+                  width: 100,
+                  render: (v: number) => <span className={v ? 'pill ok' : 'pill neutral'}>{v ? 'Activo' : 'Inactivo'}</span>,
+                },
+                {
+                  title: 'Acciones',
+                  key: 'acciones',
+                  width: 90,
+                  render: (_: unknown, u: UsuarioAdmin) => (
+                    <Button type="link" size="small" style={{ paddingInline: 0 }} onClick={() => abrirEdicion(u)}>
+                      Editar
+                    </Button>
+                  ),
+                },
+              ]}
+            />
+          </div>
+        </section>
 
-      {edit && (
-        <Card title="Editar usuario" style={{ marginBottom: 16 }}>
-          <div className="grid cols-2">
-            <div>
-              <Text strong>Nombre</Text>
-              <Input value={edit.nombre} onChange={(e) => setEdit({ ...edit, nombre: e.target.value })} style={{ marginTop: 6 }} />
-            </div>
-            <div>
-              <Text strong>Correo</Text>
-              <Input
-                type="email"
-                value={edit.email}
-                onChange={(e) => setEdit({ ...edit, email: e.target.value })}
-                style={{ marginTop: 6 }}
-              />
-            </div>
-            <div>
-              <Text strong>Rol</Text>
-              <Select
-                value={edit.rol}
-                onChange={(v) => setEdit({ ...edit, rol: v })}
-                options={roles}
-                style={{ width: '100%', marginTop: 6 }}
-              />
-            </div>
-            <div>
-              <Text strong>Cargo</Text>
-              <Select
-                value={edit.cargo}
-                onChange={(v) => setEdit({ ...edit, cargo: v })}
-                options={cargos}
-                style={{ width: '100%', marginTop: 6 }}
-              />
-            </div>
-            <div>
-              <Text strong>Nueva contraseña (opcional, mín. 8)</Text>
-              <Input.Password
-                value={edit.password}
-                onChange={(e) => setEdit({ ...edit, password: e.target.value })}
-                autoComplete="new-password"
-                style={{ marginTop: 6 }}
-              />
-            </div>
-            <div>
-              <Text strong>Activo</Text>
-              <div style={{ marginTop: 10 }}>
-                <Switch checked={edit.activo} onChange={(v) => setEdit({ ...edit, activo: v })} />
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">Qué puede hacer cada rol</span>
+          </div>
+          <div className="panel-body">
+            <div className="role-list">
+              <div className="role-item">
+                <strong>Operador (aseo, portería)</strong>
+                <span>Llena sus chequeos, toma fotos y ve sus propias no conformidades.</span>
+              </div>
+              <div className="role-item">
+                <strong>Supervisor</strong>
+                <span>Ve las inspecciones de sus sedes, gestiona no conformidades y ACPM, verifica eficacia y consulta reportes.</span>
+              </div>
+              <div className="role-item">
+                <strong>Administrador</strong>
+                <span>Configura sedes, pisos, listas y usuarios. Puede anular inspecciones.</span>
               </div>
             </div>
+            <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>
+              Quien verifica una acción no puede ser quien la ejecutó.
+            </p>
           </div>
-          <div style={{ marginTop: 14 }}>
-            <Text strong>Sedes</Text>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              mode="multiple"
-              value={edit.sedes}
-              onChange={(v) => setEdit({ ...edit, sedes: v })}
-              options={sedes.map((s) => ({ value: s.id, label: s.nombre }))}
-              style={{ width: '100%', marginTop: 6 }}
-              placeholder="Selecciona sedes"
-            />
-          </div>
-          <Space wrap style={{ marginTop: 16 }}>
-            <Button type="primary" onClick={guardarEdicion}>
-              Guardar cambios
-            </Button>
-            <Button onClick={() => setEdit(null)}>Cancelar</Button>
-          </Space>
-        </Card>
-      )}
+        </section>
+      </div>
 
-      <Card title="Crear usuario">
-        <div className="grid cols-2">
-          <div>
-            <Text strong>Nombre</Text>
-            <Input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} style={{ marginTop: 6 }} />
+      <Modal
+        title={modal?.modo === 'crear' ? 'Nuevo usuario' : 'Editar usuario'}
+        open={modal !== null}
+        onCancel={() => setModal(null)}
+        onOk={guardar}
+        okText={modal?.modo === 'crear' ? 'Crear usuario' : 'Guardar cambios'}
+        cancelText="Cancelar"
+        confirmLoading={busy}
+        width={640}
+      >
+        {modal && (
+          <div className="form-grid cols-2">
+            <div>
+              <label className="field-label" htmlFor="u-nombre">
+                Nombre
+              </label>
+              <Input
+                id="u-nombre"
+                value={modal.form.nombre}
+                onChange={(e) => setModal({ ...modal, form: { ...modal.form, nombre: e.target.value } })}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="u-email">
+                Correo
+              </label>
+              <Input
+                id="u-email"
+                type="email"
+                value={modal.form.email}
+                onChange={(e) => setModal({ ...modal, form: { ...modal.form, email: e.target.value } })}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="u-password">
+                {modal.modo === 'crear' ? 'Contraseña' : 'Nueva contraseña (opcional, mín. 8)'}
+              </label>
+              <Input.Password
+                id="u-password"
+                value={modal.form.password}
+                onChange={(e) => setModal({ ...modal, form: { ...modal.form, password: e.target.value } })}
+                autoComplete="new-password"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="u-rol">
+                Rol
+              </label>
+              <Select
+                id="u-rol"
+                value={modal.form.rol}
+                onChange={(v) => setModal({ ...modal, form: { ...modal.form, rol: v } })}
+                options={roles}
+                style={{ width: '100%' }}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="u-cargo">
+                Cargo
+              </label>
+              <Select
+                id="u-cargo"
+                value={modal.form.cargo}
+                onChange={(v) => setModal({ ...modal, form: { ...modal.form, cargo: v } })}
+                options={cargos}
+                style={{ width: '100%' }}
+              />
+            </div>
+            <div>
+              <span className="field-label">Activo</span>
+              <div style={{ paddingTop: 10 }}>
+                <Switch checked={modal.form.activo} onChange={(v) => setModal({ ...modal, form: { ...modal.form, activo: v } })} />
+              </div>
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label className="field-label" htmlFor="u-sedes">
+                Sedes asignadas
+              </label>
+              <Select
+                id="u-sedes"
+                showSearch
+                optionFilterProp="label"
+                mode="multiple"
+                value={modal.form.sedes}
+                onChange={(v) => setModal({ ...modal, form: { ...modal.form, sedes: v } })}
+                options={sedes.map((s) => ({ value: s.id, label: s.nombre }))}
+                style={{ width: '100%' }}
+                placeholder="Selecciona sedes"
+              />
+            </div>
           </div>
-          <div>
-            <Text strong>Correo</Text>
-            <Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} style={{ marginTop: 6 }} />
-          </div>
-          <div>
-            <Text strong>Contraseña</Text>
-            <Input.Password value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} style={{ marginTop: 6 }} />
-          </div>
-          <div>
-            <Text strong>Rol</Text>
-            <Select value={f.rol} onChange={(v) => setF({ ...f, rol: v })} options={roles} style={{ width: '100%', marginTop: 6 }} />
-          </div>
-          <div>
-            <Text strong>Cargo</Text>
-            <Select value={f.cargo} onChange={(v) => setF({ ...f, cargo: v })} options={cargos} style={{ width: '100%', marginTop: 6 }} />
-          </div>
-          <div>
-            <Text strong>Sedes</Text>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              mode="multiple"
-              value={f.sedes}
-              onChange={(v) => setF({ ...f, sedes: v })}
-              options={sedes.map((s) => ({ value: s.id, label: s.nombre }))}
-              style={{ width: '100%', marginTop: 6 }}
-              placeholder="Selecciona sedes"
-            />
-          </div>
-        </div>
-        <Button type="primary" style={{ marginTop: 16 }} onClick={crear}>
-          Crear usuario
-        </Button>
-      </Card>
+        )}
+      </Modal>
     </div>
   );
 }

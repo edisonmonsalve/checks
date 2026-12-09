@@ -1,12 +1,12 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Card, Input, Select, Space, Spin, Typography } from 'antd';
+import { Alert, Button, Input, Select, Spin } from 'antd';
 import { ArrowLeftOutlined, CameraOutlined, DeleteOutlined, SaveOutlined } from '@ant-design/icons';
 import { get, put, del, subirArchivo, ApiError } from '../api';
 import { EvidenciaImg } from '../components/EvidenciaImg';
+import { PageHeader } from '../components/PageHeader';
 import type { Inspeccion, ItemInspeccion, AccionTomada } from '../types';
 
-const { Title, Text, Paragraph } = Typography;
 const acciones: { value: AccionTomada; label: string }[] = [
   { value: 'apague', label: 'Apagué' },
   { value: 'desconecte', label: 'Desconecté' },
@@ -18,6 +18,7 @@ export function NoCumpleEvidencia() {
   const { id, itemId } = useParams();
   const nav = useNavigate();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [insp, setInsp] = useState<Inspeccion | null>(null);
   const [item, setItem] = useState<ItemInspeccion | null>(null);
   const [observacion, setObservacion] = useState('');
   const [accionTomada, setAccionTomada] = useState<AccionTomada | undefined>();
@@ -30,6 +31,7 @@ export function NoCumpleEvidencia() {
   const cargar = useCallback(async () => {
     try {
       const d = await get<Inspeccion>(`/inspecciones/${id}`);
+      setInsp(d);
       const it = (d.items ?? []).find((x) => x.item_id === Number(itemId)) ?? null;
       setItem(it);
       setObservacion(it?.observacion ?? '');
@@ -100,154 +102,161 @@ export function NoCumpleEvidencia() {
     }
   }
 
-  if (!item)
+  if (!item && !error) {
     return (
-      <div style={{ padding: 48, textAlign: 'center' }}>
-        <Spin size="large" />
+      <div className="page">
+        <div className="empty-panel">
+          <Spin size="large" />
+        </div>
       </div>
     );
+  }
+
+  if (!item) {
+    return (
+      <div className="page">
+        <PageHeader eyebrow={`Chequeo N.º ${id}`} title="No cumple" />
+        <Alert type="error" showIcon title={error || 'No se pudo cargar el ítem'} />
+        <Button icon={<ArrowLeftOutlined />} onClick={() => nav(`/inspecciones/${id}`)}>
+          Volver al chequeo
+        </Button>
+      </div>
+    );
+  }
 
   const puedeGuardar = !!observacion.trim() && !!accionTomada;
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <Title level={2} style={{ marginBottom: 4 }}>
-            No cumple y evidencia
-          </Title>
-          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Registra la novedad, la acción tomada y la evidencia.
-          </Paragraph>
-        </div>
-      </div>
+    <div className="page">
+      <PageHeader
+        eyebrow={`${insp?.lista ?? 'Chequeo'} · ${item.area}`}
+        title="No cumple"
+        subtitle={insp ? `${insp.sede ?? ''} · Chequeo N.º ${insp.id}` : undefined}
+      />
 
-      <Card style={{ marginBottom: 16 }}>
-        <Text type="secondary">
-          {item.area}
-          {item.critico ? ' · Crítico' : ''}
-        </Text>
-        <Paragraph style={{ marginTop: 8, marginBottom: 0, fontSize: 16 }}>{item.texto}</Paragraph>
+      {error && <Alert type="error" showIcon title={error} closable onClose={() => setError('')} />}
+
+      <section className="surface">
+        <div className="item-tags">
+          {item.critico ? <span className="pill nc">Crítico</span> : null}
+          <span className="pill neutral">{item.area}</span>
+        </div>
+        <h2 className="item-text">{item.texto}</h2>
         {item.horario && (
-          <Text type="secondary" style={{ display: 'block', marginTop: 6 }}>
-            <Text strong>Horario:</Text> {item.horario}
-          </Text>
+          <p className="item-meta">
+            <strong>Horario:</strong> {item.horario}
+          </p>
         )}
-        {item.descripcion && (
-          <Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 0, whiteSpace: 'pre-wrap' }}>
-            {item.descripcion}
-          </Paragraph>
-        )}
-      </Card>
+        {item.descripcion && <p className="item-desc">{item.descripcion}</p>}
+      </section>
 
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}
+      <section className="panel">
+        <div className="panel-head">
+          <span className="panel-title">Detalle de la novedad</span>
+        </div>
+        <div className="panel-body">
+          <div className="form-grid cols-2">
+            <div>
+              <label className="field-label" htmlFor="area-oficina">
+                Área / oficina (opcional)
+              </label>
+              <Input
+                id="area-oficina"
+                value={areaOficina}
+                onChange={(e) => setAreaOficina(e.target.value)}
+                placeholder="Ej. Oficina contabilidad"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="responsable-area">
+                Responsable del área (opcional)
+              </label>
+              <Input
+                id="responsable-area"
+                value={responsableArea}
+                onChange={(e) => setResponsableArea(e.target.value)}
+                placeholder="Nombre del responsable"
+              />
+            </div>
+          </div>
 
-      <Card title="Detalle de la novedad" style={{ marginBottom: 16 }}>
-        <div className="grid cols-2">
-          <div>
-            <Text strong>Área / oficina (opcional)</Text>
-            <Input
-              value={areaOficina}
-              onChange={(e) => setAreaOficina(e.target.value)}
-              placeholder="Ej. Oficina contabilidad"
-              style={{ marginTop: 6 }}
+          <div style={{ marginTop: 14 }}>
+            <label className="field-label" htmlFor="accion">
+              Acción tomada *
+            </label>
+            <Select
+              id="accion"
+              value={accionTomada}
+              onChange={setAccionTomada}
+              placeholder="Selecciona una acción"
+              options={acciones}
+              style={{ width: '100%' }}
             />
           </div>
-          <div>
-            <Text strong>Responsable del área (opcional)</Text>
-            <Input
-              value={responsableArea}
-              onChange={(e) => setResponsableArea(e.target.value)}
-              placeholder="Nombre del responsable"
-              style={{ marginTop: 6 }}
+
+          <div style={{ marginTop: 14 }}>
+            <label className="field-label" htmlFor="obs">
+              Descripción de la novedad *
+            </label>
+            <Input.TextArea
+              id="obs"
+              value={observacion}
+              maxLength={1000}
+              showCount
+              rows={4}
+              onChange={(e) => setObservacion(e.target.value)}
+              placeholder="Describe lo que falla, dónde está y qué se observó"
             />
           </div>
         </div>
+      </section>
 
-        <div style={{ marginTop: 14 }}>
-          <Text strong>Acción tomada *</Text>
-          <Select
-            value={accionTomada}
-            onChange={setAccionTomada}
-            placeholder="Selecciona una acción"
-            options={acciones}
-            style={{ width: '100%', marginTop: 6 }}
-          />
+      <section className="panel">
+        <div className="panel-head">
+          <span className="panel-title">Evidencia fotográfica</span>
+          <span className="panel-sub">{evidencias.length} foto(s)</span>
         </div>
-
-        <div style={{ marginTop: 14 }}>
-          <Text strong>Descripción de la novedad *</Text>
-          <Input.TextArea
-            id="obs"
-            value={observacion}
-            maxLength={1000}
-            showCount
-            rows={4}
-            onChange={(e) => setObservacion(e.target.value)}
-            placeholder="Describe lo que falla, dónde está y qué se observó…"
-            style={{ marginTop: 6 }}
+        <div className="panel-body">
+          <p className="muted" style={{ marginTop: 0 }}>
+            Toma una foto o selecciona una imagen (JPG/PNG, máx. 5 MB). Se exige al menos una para finalizar.
+          </p>
+          {evidencias.length === 0 && (
+            <Alert type="warning" showIcon title="Falta evidencia: agrega al menos una foto antes de finalizar el chequeo." />
+          )}
+          <input
+            ref={fileRef}
+            id="foto"
+            type="file"
+            accept="image/jpeg,image/png"
+            disabled={busy}
+            onChange={(e) => onFoto(e.target.files?.[0])}
+            style={{ display: 'none' }}
           />
-        </div>
-      </Card>
-
-      <Card title="Evidencia fotográfica" style={{ marginBottom: 16 }}>
-        <Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Toma una foto o selecciona una imagen (JPG/PNG, máx. 5 MB). Se exige al menos una para finalizar.
-        </Paragraph>
-        {evidencias.length === 0 && (
-          <Alert
-            type="warning"
-            showIcon
-            message="Falta evidencia: agrega al menos una foto antes de finalizar el chequeo."
-            style={{ marginBottom: 12 }}
-          />
-        )}
-        <input
-          ref={fileRef}
-          id="foto"
-          type="file"
-          accept="image/jpeg,image/png"
-          disabled={busy}
-          onChange={(e) => onFoto(e.target.files?.[0])}
-          style={{ display: 'none' }}
-        />
-        <Space wrap>
-          <Button icon={<CameraOutlined />} onClick={() => fileRef.current?.click()} loading={busy}>
-            Agregar foto
-          </Button>
-          <Text type="secondary">{evidencias.length} evidencia(s)</Text>
-        </Space>
-        {evidencias.length > 0 && (
-          <div className="lista-cards" style={{ marginTop: 16 }}>
+          <div className="photo-grid">
             {evidencias.map((e) => (
-              <Card key={e} size="small">
-                <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                  <div className="galeria-evidencias" style={{ marginTop: 0 }}>
-                    <EvidenciaImg id={e} />
-                  </div>
-                  <div>
-                    <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
-                      Evidencia #{e}
-                    </Text>
-                    <Button danger icon={<DeleteOutlined />} onClick={() => borrar(e)}>
-                      Borrar
-                    </Button>
-                  </div>
-                </div>
-              </Card>
+              <div className="photo-tile" key={e}>
+                <EvidenciaImg id={e} />
+                <button type="button" className="photo-del" onClick={() => borrar(e)} aria-label={`Borrar evidencia ${e}`}>
+                  <DeleteOutlined />
+                </button>
+              </div>
             ))}
+            <button type="button" className="photo-add" onClick={() => fileRef.current?.click()} disabled={busy}>
+              <CameraOutlined />
+              <span>Agregar foto</span>
+            </button>
           </div>
-        )}
-      </Card>
+        </div>
+      </section>
 
-      <Space wrap>
-        <Button type="primary" icon={<SaveOutlined />} onClick={guardar} loading={busy} disabled={!puedeGuardar}>
+      <div className="form-actions">
+        <Button type="primary" size="large" icon={<SaveOutlined />} onClick={guardar} loading={busy} disabled={!puedeGuardar}>
           Guardar y volver
         </Button>
-        <Button icon={<ArrowLeftOutlined />} onClick={() => nav(`/inspecciones/${id}`)}>
+        <Button size="large" icon={<ArrowLeftOutlined />} onClick={() => nav(`/inspecciones/${id}`)}>
           Volver al chequeo
         </Button>
-      </Space>
+      </div>
     </div>
   );
 }

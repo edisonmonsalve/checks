@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Empty, Input, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Dropdown, Empty, Input, Select } from 'antd';
+import type { MenuProps } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { get, descargarBlob, ApiError } from '../api';
+import { PageHeader } from '../components/PageHeader';
 
 interface Grupo {
   grupo: string;
@@ -24,8 +26,6 @@ interface Reincidencia {
   texto: string;
   nc_total: number;
 }
-
-const { Title, Text, Paragraph } = Typography;
 
 async function descargar(path: string, nombre: string, setError: (m: string) => void) {
   try {
@@ -78,142 +78,173 @@ export function Reportes() {
     return p.toString();
   };
 
+  function exportar(tipo: string) {
+    const qs = filtros();
+    if (tipo === 'cumplimiento') {
+      void descargar(`/reportes/export/cumplimiento.csv?agrupar=${agrupar}${qs ? '&' + qs : ''}`, 'cumplimiento.csv', setError);
+      return;
+    }
+    if (tipo === 'inspecciones') {
+      void descargar(`/reportes/export/inspecciones.csv${qs ? '?' + qs : ''}`, 'inspecciones.csv', setError);
+      return;
+    }
+    void descargar(`/reportes/export/no-conformidades.csv${qs ? '?' + qs : ''}`, 'no-conformidades.csv', setError);
+  }
+
+  const exportItems: MenuProps['items'] = [
+    { key: 'cumplimiento', label: 'Cumplimiento (CSV)' },
+    { key: 'inspecciones', label: 'Inspecciones (CSV)' },
+    { key: 'no-conformidades', label: 'No conformidades (CSV)' },
+  ];
+
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <Title level={2} style={{ marginBottom: 4 }}>
-            Reportes
-          </Title>
-          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Cumplimiento, no conformidades y reincidencias por periodo.
-          </Paragraph>
-        </div>
-        <Space wrap>
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={() => {
-              const qs = filtros();
-              void descargar(`/reportes/export/cumplimiento.csv?agrupar=${agrupar}${qs ? '&' + qs : ''}`, 'cumplimiento.csv', setError);
-            }}
-          >
-            Cumplimiento CSV
-          </Button>
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={() => {
-              const qs = filtros();
-              void descargar(`/reportes/export/inspecciones.csv${qs ? '?' + qs : ''}`, 'inspecciones.csv', setError);
-            }}
-          >
-            Inspecciones CSV
-          </Button>
-          <Button
-            icon={<DownloadOutlined />}
-            onClick={() => {
-              const qs = filtros();
-              void descargar(`/reportes/export/no-conformidades.csv${qs ? '?' + qs : ''}`, 'no-conformidades.csv', setError);
-            }}
-          >
-            NC CSV
-          </Button>
-        </Space>
-      </div>
+    <div className="page">
+      <PageHeader
+        eyebrow="Supervisión"
+        title="Reportes"
+        subtitle="Cumplimiento, no conformidades y reincidencias por periodo."
+        actions={
+          <Dropdown menu={{ items: exportItems, onClick: ({ key }) => exportar(key) }} trigger={['click']}>
+            <Button icon={<DownloadOutlined />}>Exportar reporte</Button>
+          </Dropdown>
+        }
+      />
 
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}
+      {error && <Alert type="error" showIcon title={error} closable onClose={() => setError('')} />}
 
-      <Card style={{ marginBottom: 16 }}>
-        <div className="grid cols-3">
-          <div>
-            <Text strong>Agrupar por</Text>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              value={agrupar}
-              onChange={setAgrupar}
-              style={{ width: '100%', marginTop: 6 }}
-              options={[
-                { value: 'sede', label: 'Sede' },
-                { value: 'piso', label: 'Piso' },
-                { value: 'responsable', label: 'Responsable' },
-                { value: 'lista', label: 'Lista' },
-              ]}
-            />
-          </div>
-          <div>
-            <Text strong>Desde</Text>
-            <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} style={{ marginTop: 6 }} />
-          </div>
-          <div>
-            <Text strong>Hasta</Text>
-            <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} style={{ marginTop: 6 }} />
-          </div>
+      <section className="panel">
+        <div className="panel-head">
+          <span className="panel-title">Periodo</span>
+          <span className="panel-sub">Por defecto: últimos 30 días</span>
         </div>
-        <Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-          Periodo por defecto: últimos 30 días. Umbral de cumplimiento aceptable: 90 %. Los CSV se abren en Excel.
-        </Paragraph>
-      </Card>
+        <div className="panel-body">
+          <div className="form-grid cols-2">
+            <div>
+              <label className="field-label" htmlFor="agrupar">
+                Agrupar por
+              </label>
+              <Select
+                id="agrupar"
+                showSearch
+                optionFilterProp="label"
+                value={agrupar}
+                onChange={setAgrupar}
+                style={{ width: '100%' }}
+                options={[
+                  { value: 'sede', label: 'Sede' },
+                  { value: 'piso', label: 'Piso' },
+                  { value: 'responsable', label: 'Responsable' },
+                  { value: 'lista', label: 'Lista' },
+                ]}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="desde">
+                Desde
+              </label>
+              <Input id="desde" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="hasta">
+                Hasta
+              </label>
+              <Input id="hasta" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+            </div>
+          </div>
+          <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>
+            Umbral de cumplimiento aceptable: 90 %. Los CSV se abren directamente en Excel.
+          </p>
+        </div>
+      </section>
 
       {nc && (
-        <div className="grid cols-4" style={{ marginBottom: 16 }}>
-          <Card size="small">
-            <Statistic title="NC abiertas" value={nc.abiertas} />
-          </Card>
-          <Card size="small">
-            <Statistic title="NC vencidas" value={nc.vencidas} valueStyle={{ color: nc.vencidas > 0 ? '#D64545' : undefined }} />
-          </Card>
-          <Card size="small">
-            <Statistic title="NC total" value={nc.total} />
-          </Card>
-          <Card size="small">
-            <Statistic title="Promedio cierre (días)" value={nc.dias_promedio_cierre ?? '—'} />
-          </Card>
+        <div className="stat-grid">
+          <div className="stat warn">
+            <div className="stat-value">{nc.abiertas}</div>
+            <div className="stat-label">NC abiertas</div>
+          </div>
+          <div className="stat nc">
+            <div className="stat-value">{nc.vencidas}</div>
+            <div className="stat-label">NC vencidas</div>
+          </div>
+          <div className="stat">
+            <div className="stat-value">{nc.total}</div>
+            <div className="stat-label">NC total</div>
+          </div>
+          <div className="stat info">
+            <div className="stat-value">{nc.dias_promedio_cierre ?? '—'}</div>
+            <div className="stat-label">Días prom. cierre</div>
+          </div>
         </div>
       )}
 
       {cumpl && (
-        <Card
-          title="Cumplimiento"
-          style={{ marginBottom: 16 }}
-          extra={
-            <Space>
-              <Text strong style={{ fontSize: 18 }}>
-                {cumpl.promedio_pct} %
-              </Text>
-              <Tag color={cumpl.promedio_pct >= 90 ? 'success' : 'error'}>{cumpl.promedio_pct >= 90 ? 'Aceptable' : 'Bajo umbral'}</Tag>
-            </Space>
-          }
-        >
-          <Table
-            rowKey={(r) => r.grupo}
-            dataSource={cumpl.grupos}
-            pagination={false}
-            size="middle"
-            locale={{ emptyText: <Empty description="Sin datos de cumplimiento" /> }}
-            columns={[
-              { title: 'Grupo', dataIndex: 'grupo' },
-              { title: 'Cumple', dataIndex: 'cumplen', width: 110 },
-              { title: 'No cumple', dataIndex: 'no_cumplen', width: 120 },
-              { title: '%', dataIndex: 'pct', width: 100, render: (v: number | null) => `${v ?? 100} %` },
-            ]}
-          />
-        </Card>
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">Cumplimiento</span>
+            <span className={`pill ${cumpl.promedio_pct >= 90 ? 'ok' : 'nc'}`}>
+              {cumpl.promedio_pct >= 90 ? 'Aceptable' : 'Bajo umbral'}
+            </span>
+          </div>
+          <div className="panel-body compliance-body">
+            <div className="compliance-big">
+              <span className="compliance-value">{cumpl.promedio_pct}%</span>
+              <span className="muted">Cumplimiento promedio</span>
+            </div>
+            {cumpl.grupos.length === 0 ? (
+              <Empty description="Sin datos de cumplimiento" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            ) : (
+              <div className="bars">
+                {cumpl.grupos.map((g) => {
+                  const pct = g.pct ?? 0;
+                  return (
+                    <div className="bar-row" key={g.grupo}>
+                      <div className="bar-label">
+                        <span>{g.grupo}</span>
+                        <strong>{g.pct == null ? '—' : `${g.pct}%`}</strong>
+                      </div>
+                      <div
+                        className="bar-track"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={pct}
+                        aria-label={`Cumplimiento de ${g.grupo}`}
+                      >
+                        <span style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
-      <Card title="Reincidencias (3+ NC)">
-        <Table
-          rowKey={(r, i) => `${r.area}-${r.texto}-${i}`}
-          dataSource={reinc}
-          pagination={false}
-          size="middle"
-          locale={{ emptyText: <Empty description="Sin reincidencias en el periodo." /> }}
-          columns={[
-            { title: 'Área', dataIndex: 'area', width: 180 },
-            { title: 'Ítem', dataIndex: 'texto' },
-            { title: 'NC', dataIndex: 'nc_total', width: 90 },
-          ]}
-        />
-      </Card>
+      <section className="panel">
+        <div className="panel-head">
+          <span className="panel-title">Reincidencias (3+ NC)</span>
+          <span className="panel-sub">{reinc.length} ítem(s)</span>
+        </div>
+        <div className="panel-body">
+          {reinc.length === 0 ? (
+            <Empty description="Sin reincidencias en el periodo." image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          ) : (
+            <div className="data-list">
+              {reinc.map((r, i) => (
+                <div className="data-row" key={`${r.area}-${r.texto}-${i}`}>
+                  <div className="data-main">
+                    <p className="data-title">{r.texto}</p>
+                    <p className="data-sub">{r.area}</p>
+                  </div>
+                  <span className="pill nc">{r.nc_total} NC</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

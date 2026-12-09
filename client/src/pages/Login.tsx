@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+import { Alert, Button, Form, Input } from 'antd';
 import { LockOutlined, MailOutlined } from '@ant-design/icons';
 import { useAuth } from '../auth';
 import { ApiError } from '../api';
+
+interface DatosLogin {
+  email: string;
+  password: string;
+}
 
 export function Login() {
   const { usuario, login } = useAuth();
@@ -13,7 +18,7 @@ export function Login() {
 
   if (usuario) return <Navigate to={(loc.state as { from?: string })?.from ?? '/'} replace />;
 
-  async function onFinish(values: { email: string; password: string }) {
+  async function onFinish(values: DatosLogin) {
     setError('');
     setBusy(true);
     try {
@@ -27,54 +32,40 @@ export function Login() {
 
   return (
     <div className="login-wrap">
-      <Card className="login-card" bordered={false}>
-        <div className="login-brand">
-          <div className="login-brand-mark">
-            <img src="/icon.svg" alt="" width={28} height={28} />
-          </div>
-          <div>
-            <Typography.Title level={4} style={{ margin: 0, color: '#0A4F8F', letterSpacing: 0.5 }}>
-              DISCOL
-            </Typography.Title>
-            <Typography.Text type="secondary">Auditorías y cierre de sede</Typography.Text>
-          </div>
-        </div>
+      <div className="login-card">
+        <img className="login-logo" src="/discol-logo.png" alt="DISCOL" />
+        <h1 className="login-title">Chequeo de cierre de sede</h1>
+        <p className="login-sub">Ingresa con tu usuario para llenar chequeos o gestionar no conformidades.</p>
 
-        <Typography.Title level={2} className="login-hero-title" style={{ marginTop: 0, marginBottom: 6 }}>
-          Bienvenido
-        </Typography.Title>
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>
-          Ingresa con tu correo corporativo.
-        </Typography.Paragraph>
+        {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
 
-        {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
-
-        <Form layout="vertical" onFinish={onFinish} requiredMark={false} size="large">
+        <Form<DatosLogin> layout="vertical" onFinish={onFinish} requiredMark={false} autoComplete="on">
           <Form.Item
             label="Correo"
             name="email"
             rules={[
-              { required: true, message: 'Ingresa tu correo' },
-              { type: 'email', message: 'Ingresa un correo válido' },
+              { required: true, message: 'Escribe tu correo' },
+              { type: 'email', message: 'Correo no válido' },
             ]}
           >
-            <Input prefix={<MailOutlined />} placeholder="nombre@discol.com" autoComplete="username" />
+            <Input prefix={<MailOutlined />} placeholder="usuario@discol.com" autoComplete="username" inputMode="email" />
           </Form.Item>
 
-          <Form.Item label="Contraseña" name="password" rules={[{ required: true, message: 'Ingresa tu contraseña' }]}>
+          <Form.Item label="Contraseña" name="password" rules={[{ required: true, message: 'Escribe tu contraseña' }]}>
             <Input.Password prefix={<LockOutlined />} placeholder="Tu contraseña" autoComplete="current-password" />
           </Form.Item>
 
-          <Button type="primary" htmlType="submit" block loading={busy} size="large">
-            Entrar
+          <Button type="primary" htmlType="submit" size="large" block loading={busy}>
+            Ingresar
           </Button>
         </Form>
 
-        <Typography.Paragraph type="secondary" style={{ marginTop: 20, marginBottom: 0, textAlign: 'center', fontSize: 13 }}>
-          Acceso para personal autorizado de DISCOL. La información y evidencias se tratan conforme a la política interna y la Ley 1581 de
-          protección de datos.
-        </Typography.Paragraph>
-      </Card>
+        <div className="login-roles">Aseo · Portería · Supervisor · Administrador</div>
+        <p className="login-legal">
+          Tratamos tus datos personales conforme a la Ley 1581 de 2012 y a la política de privacidad de DISCOL. Accede solo con las
+          credenciales asignadas.
+        </p>
+      </div>
     </div>
   );
 }
