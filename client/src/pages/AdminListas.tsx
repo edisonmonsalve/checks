@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Checkbox, Input, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Checkbox, Input, Modal, Select, Space, Tag, Typography } from 'antd';
 import { get, post, patch, ApiError } from '../api';
 import type { Lista, ItemLista } from '../types';
 
@@ -12,6 +12,9 @@ export function AdminListas() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
   const [nombre, setNombre] = useState('');
+  const [replicarIdx, setReplicarIdx] = useState<number | null>(null);
+  const [replicarPisos, setReplicarPisos] = useState<string[]>([]);
+  const areas = Array.from(new Set(items.map((i) => i.area.trim()).filter(Boolean)));
 
   const cargar = useCallback(async () => {
     setListas(await get<Lista[]>('/listas'));
@@ -64,6 +67,25 @@ export function AdminListas() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No se pudo cambiar el estado');
     }
+  }
+
+  function abrirReplicar(idx: number) {
+    const origen = items[idx];
+    setReplicarIdx(idx);
+    setReplicarPisos(areas.filter((a) => a !== origen.area));
+  }
+
+  function aplicarReplicacion() {
+    if (replicarIdx === null) return;
+    const origen = items[replicarIdx];
+    const destinos = replicarPisos.map((p) => p.trim()).filter((p) => p && p !== origen.area);
+    if (destinos.length) {
+      const copias = destinos.map((area, k) => ({ ...origen, id: -Date.now() - k, area }));
+      setItems([...items, ...copias]);
+      setMsg(`Ítem replicado en ${destinos.length} piso(s). Publica la versión para guardarlo.`);
+    }
+    setReplicarIdx(null);
+    setReplicarPisos([]);
   }
 
   return (
@@ -165,9 +187,12 @@ export function AdminListas() {
                       </Checkbox>
                     </Space>
                     <div style={{ marginTop: 10 }}>
-                      <Button danger onClick={() => setItems(items.filter((_, j) => j !== idx))}>
-                        Quitar
-                      </Button>
+                      <Space wrap>
+                        <Button onClick={() => abrirReplicar(idx)}>Replicar en otros pisos</Button>
+                        <Button danger onClick={() => setItems(items.filter((_, j) => j !== idx))}>
+                          Quitar
+                        </Button>
+                      </Space>
                     </div>
                   </Card>
                 ))}
@@ -200,6 +225,32 @@ export function AdminListas() {
           )}
         </Card>
       </div>
+
+      <Modal
+        title="Replicar ítem en otros pisos"
+        open={replicarIdx !== null}
+        onCancel={() => {
+          setReplicarIdx(null);
+          setReplicarPisos([]);
+        }}
+        onOk={aplicarReplicacion}
+        okText="Replicar"
+        cancelText="Cancelar"
+      >
+        <Text type="secondary">
+          Se creará una copia del ítem (texto, horario, descripción y marcas) en cada piso elegido. Escribe uno nuevo si no aparece en la
+          lista.
+        </Text>
+        <Select
+          mode="tags"
+          value={replicarPisos}
+          onChange={setReplicarPisos}
+          options={areas.map((a) => ({ value: a, label: a }))}
+          placeholder="Piso 1, Piso 2, …"
+          style={{ width: '100%', marginTop: 12 }}
+          tokenSeparators={[',']}
+        />
+      </Modal>
     </div>
   );
 }

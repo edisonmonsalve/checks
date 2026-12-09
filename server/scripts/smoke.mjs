@@ -167,6 +167,8 @@ ok('la NC queda cerrada', det2.estado === 'cerrada' && det2.acciones[0].estado =
 const rep = (await api('GET', `/reportes/cumplimiento?agrupar=piso&sede_id=${sede.id}`, tSup)).data;
 ok('reporte por piso', rep.grupos.length === 2 && rep.promedio_pct === 75, JSON.stringify(rep));
 ok('reporte NC', (await api('GET', '/reportes/no-conformidades', tSup)).status === 200);
+const exportCsv = await api('GET', `/reportes/export/cumplimiento.csv?agrupar=piso&sede_id=${sede.id}`, tSup);
+ok('exporta cumplimiento a CSV', exportCsv.status === 200 && exportCsv.data.byteLength > 0);
 ok('reincidencias responde', (await api('GET', '/reportes/reincidencias?minimo=2', tSup)).status === 200);
 ok('operador no ve reportes', (await api('GET', '/reportes/cumplimiento', tOp)).status === 403);
 ok('anular exige supervisor', (await api('POST', `/inspecciones/${insp}/anular`, tOp, { motivo: 'prueba de permisos' })).status === 403);

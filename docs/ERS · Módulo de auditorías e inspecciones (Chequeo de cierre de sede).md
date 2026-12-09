@@ -83,7 +83,7 @@ Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últim
 | --- | --- | --- | --- |
 | RF-01 | El usuario inicia sesión con correo y contraseña. Con credenciales válidas obtiene una sesión de 12 horas; con inválidas ve un mensaje genérico que no revela cuál dato falló. | Debe | Hecho |
 | RF-02 | El acceso a cada función y dato depende del rol (operador, supervisor, administrador) y de las sedes asignadas. Un operador no ve chequeos ajenos; un supervisor no ve sedes no asignadas. | Debe | Backend |
-| RF-03 | El usuario puede cerrar sesión y la sesión vencida lo lleva al inicio de sesión sin perder lo guardado. | Debería | Pendiente |
+| RF-03 | El usuario puede cerrar sesión y la sesión vencida lo lleva al inicio de sesión sin perder lo guardado. | Debería | Hecho |
 
 ### 4.2 Administración
 
@@ -101,7 +101,7 @@ Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últim
 | RF-08 | Cada ítem puede marcarse como crítico y como de foto requerida. | Debe | Hecho |
 | RF-09 | Al publicar cambios se crea una versión nueva y vigente. Los chequeos ya hechos conservan la versión con la que se hicieron. | Debe | Hecho |
 | RF-10 | El sistema incluye tres listas iniciales: Aseo por piso, Portería y cierre, y Cierre general. | Debería | Hecho |
-| RF-11 | Al agregar un ítem, el administrador puede replicarlo en varios pisos de una vez. | Podría | Pendiente |
+| RF-11 | Al agregar un ítem, el administrador puede replicarlo en varios pisos de una vez. | Podría | Hecho |
 
 ### 4.4 Inspecciones (chequeos)
 
@@ -124,7 +124,7 @@ Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últim
 | --- | --- | --- | --- |
 | RF-22 | Se adjuntan fotos a una respuesta desde la cámara o la galería. | Debe | Hecho |
 | RF-23 | Solo se aceptan JPG y PNG, de máximo 5 MB, validados por su contenido y no por la extensión. | Debe | Backend |
-| RF-24 | La imagen se reduce en el dispositivo antes de enviarla. | Debería | Pendiente |
+| RF-24 | La imagen se reduce en el dispositivo antes de enviarla. | Debería | Hecho |
 | RF-25 | Una evidencia solo se descarga con sesión y permiso sobre la sede. | Debe | Backend |
 | RF-26 | Las evidencias solo se eliminan mientras el chequeo es borrador. | Debe | Backend |
 
@@ -156,7 +156,7 @@ Navegadores móviles y de escritorio modernos (Chrome y Safari en sus dos últim
 | RF-38 | Reporte de cumplimiento por sede, piso, responsable o lista, para un periodo (por defecto, los últimos 30 días). | Debe | Hecho |
 | RF-39 | Reporte de NC: abiertas, vencidas y tiempo promedio de cierre. | Debería | Hecho |
 | RF-40 | Reporte de reincidencias: ítems con 3 o más NC en el periodo (umbral configurable). | Debería | Hecho |
-| RF-41 | Exportación de reportes a PDF y Excel. | Debería | Pendiente |
+| RF-41 | Exportación de reportes a PDF y Excel. | Debería | Parcial (CSV compatible con Excel) |
 | RF-42 | Aviso por correo o mensajería cuando se abre una NC crítica o vence una acción. | Podría | Pendiente |
 | RF-43 | Registro de auditoría de crear, finalizar, anular y verificar, con usuario y fecha. | Debe | Backend |
 
@@ -261,7 +261,7 @@ API REST en JSON bajo `/api`, con autenticación por token JWT. Módulos: auth, 
 | Versión | Contenido |
 | --- | --- |
 | 1.0 (mínimo viable) | Todos los requisitos «Debe». Piloto en una sede con aseo y portería. |
-| 1.1 | Trabajo sin conexión, compresión de imágenes en el dispositivo, exportación a PDF y Excel, cierre de sesión, replicar ítems por piso. |
+| 1.1 | Compresión de imágenes en el dispositivo, exportación CSV compatible con Excel, cierre de sesión y replicar ítems por piso (hecho). Queda pendiente el trabajo sin conexión y la exportación nativa a PDF. |
 | 2.0 | Notificaciones, firma del responsable, integración con partes de trabajo de mantenimiento, reportes comparativos entre sedes. |
 
 ## 11. Validación pendiente con DISCOL

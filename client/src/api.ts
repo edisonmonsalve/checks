@@ -51,9 +51,46 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   return data as T;
 }
 
+/**
+ * Reduce la imagen en el dispositivo antes de enviarla (RF-24).
+ * Escala a un lado máximo de 1600 px y recomprime en JPEG. Si algo falla
+ * o el resultado pesa más, devuelve el archivo original.
+ */
+async function comprimirImagen(file: File | Blob, maxLado = 1600, calidad = 0.8): Promise<File | Blob> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const escala = Math.min(1, maxLado / Math.max(bitmap.width, bitmap.height));
+    if (escala === 1 && file.size <= 700_000) {
+      bitmap.close();
+      return file;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+    canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      bitmap.close();
+      return file;
+    }
+    // Fondo blanco: evita que la transparencia del PNG quede negra al pasar a JPEG.
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', calidad));
+    if (!blob || blob.size >= file.size) return file;
+    const base = file instanceof File ? file.name.replace(/\.[^.]+$/, '') : 'foto';
+    return new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
 export async function subirArchivo<T = unknown>(path: string, file: File | Blob, nombre = 'foto'): Promise<T> {
+  const enviado = await comprimirImagen(file);
   const form = new FormData();
-  form.append('archivo', file, file instanceof File ? file.name : nombre);
+  form.append('archivo', enviado, enviado instanceof File ? enviado.name : nombre);
   const t = tokens.get();
   const r = await fetch(BASE + path, { method: 'POST', headers: t ? { authorization: `Bearer ${t}` } : {}, body: form });
   const data = await r.json().catch(() => null);
