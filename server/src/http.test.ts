@@ -62,7 +62,7 @@ describe('errorHandler', () => {
   const manejar = (err: unknown) => {
     const res = fakeRes();
     const espia = vi.spyOn(console, 'error').mockImplementation(() => {});
-    errorHandler(err, {} as Request, res, next());
+    errorHandler(err, { requestId: 'rid-1' } as Request, res, next());
     espia.mockRestore();
     return res;
   };
@@ -104,6 +104,6 @@ describe('errorHandler', () => {
   it('oculta los detalles de un error inesperado', () => {
     const res = manejar(new Error('secreto interno'));
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({ error: 'Error interno' });
+    expect(res.json).toHaveBeenCalledWith({ error: 'Error interno', requestId: 'rid-1' });
   });
 });

@@ -2,7 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import env from './config.js';
-import { errorHandler, HttpError } from './http.js';
+import { asignarRequestId, errorHandler, HttpError } from './http.js';
 import authRouter from './modules/auth.js';
 import usuarios from './modules/usuarios.js';
 import sedes from './modules/sedes.js';
@@ -13,6 +13,9 @@ import noConformidades from './modules/noconformidades.js';
 import reportes from './modules/reportes.js';
 
 export const app = express();
+
+// Identificador de correlación en todas las respuestas (logs y soporte).
+app.use(asignarRequestId);
 
 // Cabeceras de seguridad y ocultar la tecnología del servidor.
 app.disable('x-powered-by');
@@ -35,8 +38,9 @@ app.use((req, res, next) => {
   if (origin && permitido) {
     res.header('Access-Control-Allow-Origin', permiteTodos ? '*' : origin);
     res.header('Vary', 'Origin');
-    res.header('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.header('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Request-Id');
     res.header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.header('Access-Control-Expose-Headers', 'x-request-id');
     res.header('Access-Control-Max-Age', '600');
   }
   if (req.method === 'OPTIONS') {

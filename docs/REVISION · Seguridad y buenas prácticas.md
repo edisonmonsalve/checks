@@ -30,10 +30,10 @@ CHECKS es un monorepo en español con backend Express 5 + TypeScript + Zod + Mar
 |---|---|
 | Bloque 1 · Endurecimiento HTTP y configuración | ✅ Implementado (5 dic 2026) |
 | Bloque 2 · Privacidad y evidencias | ✅ Implementado (5 dic 2026); retención Ley 1581: script listo, aprobación legal pendiente |
-| Bloque 3 · Auditoría y trazabilidad | ✅ Implementado (5 dic 2026); `requestId` pendiente |
+| Bloque 3 · Auditoría y trazabilidad | ✅ Implementado (5 dic 2026); `requestId` agregado (9 dic 2026) |
 | Bloque 4 · Validaciones y reglas de negocio | ✅ Implementado (5 dic 2026) |
 | Bloque 5 · Frontend, UX y accesibilidad | ✅ Implementado (5 dic 2026); retención Ley 1581: script listo, aprobación legal pendiente |
-| Bloque 6 · Calidad, CI y documentación | ✅ Implementado (5 dic 2026); supply chain por SHA pendiente |
+| Bloque 6 · Calidad, CI y documentación | ✅ Implementado (5 dic 2026); acciones de CI fijadas por SHA |
 
 ### 1.2 Cambios aplicados en esta iteración (5 dic 2026)
 
@@ -137,8 +137,8 @@ checks/
 | S5 | Subida de evidencia ACPM no exige ser responsable de la acción | `server/src/modules/noconformidades.ts:157-162` | Un supervisor/admin puede adjuntar evidencia a una acción ajena | Exigir `a.responsable_id === u.id` o documentar excepción | Hecho (Bloque 2) |
 | S6 | `JWT_SECRET` mínimo 16 y secreto de ejemplo débil | `server/src/config.ts:12`, `server/.env.example:10` | Secreto corto para HMAC; el ejemplo invita a copiarlo | Mínimo 32–64 bytes aleatorios; validar en producción | Hecho (Bloque 1) |
 | S7 | Enumeración de usuarios por timing en login | `server/src/modules/auth.ts:31-35` | Si el usuario no existe no se ejecuta `bcrypt.compare` | Comparar contra hash dummy; mensaje genérico | Hecho (Bloque 1) |
-| S8 | `GET /usuarios` expone todos los correos a supervisores | `server/src/modules/usuarios.ts:14-25` | Exceso de datos personales entre sedes | Limitar a sedes del supervisor o campos mínimos | Pendiente |
-| S9 | El error handler registra el error completo | `server/src/http.ts:89` | Un error de mysql2 puede incluir SQL o datos | Logging estructurado con redacción y `requestId` | Pendiente |
+| S8 | `GET /usuarios` expone todos los correos a supervisores | `server/src/modules/usuarios.ts:14-25` | Exceso de datos personales entre sedes | Limitar a sedes del supervisor o campos mínimos | Hecho (9 dic 2026): supervisor recibe solo id, nombre, rol y cargo de sus sedes |
+| S9 | El error handler registra el error completo | `server/src/http.ts:89` | Un error de mysql2 puede incluir SQL o datos | Logging estructurado con redacción y `requestId` | Hecho (9 dic 2026): log acotado + `x-request-id` |
 | S10 | Backup con contraseña en CLI y sin cifrado | `server/db/backup.sh:14-18` | Contraseña visible en `ps`; dump con fotos sin cifrar | `--defaults-extra-file`, cifrado y prueba de restauración | Pendiente |
 
 ### 4.2 Prioridad media

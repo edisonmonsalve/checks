@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { ZodError } from 'zod';
 import env from './config.js';
@@ -17,6 +18,7 @@ declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      requestId?: string;
     }
   }
 }
@@ -28,6 +30,15 @@ export class HttpError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Identificador de correlación para logs y respuestas de error. */
+export function asignarRequestId(req: Request, res: Response, next: NextFunction) {
+  const entrante = String(req.headers['x-request-id'] ?? '').slice(0, 100);
+  const rid = entrante || randomUUID();
+  req.requestId = rid;
+  res.setHeader('x-request-id', rid);
+  next();
 }
 
 export const signToken = (u: AuthUser) => jwt.sign(u, env.JWT_SECRET, { expiresIn: '12h', algorithm: 'HS256' });
@@ -82,7 +93,7 @@ export async function assertSede(u: AuthUser, sedeId: number) {
   if (s && !s.includes(sedeId)) throw new HttpError(403, 'No tienes acceso a esta sede');
 }
 
-export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
+export function errorHandler(err: any, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof ZodError) {
     res.status(422).json({ error: 'Datos inválidos', detalles: err.issues });
   } else if (err instanceof HttpError) {
@@ -100,7 +111,17 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
   } else if (err?.code === 'ER_NO_REFERENCED_ROW_2' || err?.code === 'ER_ROW_IS_REFERENCED_2') {
     res.status(409).json({ error: 'Referencia inválida o recurso en uso' });
   } else {
-    console.error(err);
-    res.status(500).json({ error: 'Error interno' });
+    // No registrar el error completo: puede contener SQL o datos personales.
+    const contexto = {
+      requestId: req.requestId,
+      method: req.method,
+      path: req.originalUrl,
+      name: err?.name,
+      code: err?.code,
+      message: err?.message,
+    };
+    if (env.NODE_ENV === 'production') console.error(contexto);
+    else console.error(contexto, err?.stack);
+    res.status(500).json({ error: 'Error interno', requestId: req.requestId });
   }
 }

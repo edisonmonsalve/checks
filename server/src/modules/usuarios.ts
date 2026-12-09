@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { log, q, run, tx } from '../db.js';
-import { auth, HttpError, id, me, requireRole } from '../http.js';
+import { auth, HttpError, id, inList, me, requireRole, sedesDe } from '../http.js';
 
 const r = Router();
 r.use(auth);
@@ -10,16 +10,31 @@ r.use(auth);
 const rol = z.enum(['admin', 'supervisor', 'operador']);
 const cargo = z.enum(['aseo', 'porteria']).nullable();
 
-// Listado: admin todo; supervisor puede leerlo para asignar responsables (RF-32).
-r.get('/', requireRole('admin', 'supervisor'), async (_req, res) => {
+// Listado: admin todo; supervisor solo usuarios activos de sus sedes y sin correo (RF-32).
+r.get('/', requireRole('admin', 'supervisor'), async (req, res) => {
+  const u = me(req);
+  if (u.rol === 'admin') {
+    res.json(
+      await q(
+        `SELECT u.id, u.nombre, u.email, u.rol, u.cargo, u.activo,
+                GROUP_CONCAT(s.nombre ORDER BY s.nombre SEPARATOR ', ') AS sedes
+           FROM users u
+      LEFT JOIN usuario_sedes us ON us.user_id = u.id
+      LEFT JOIN sedes s ON s.id = us.sede_id
+       GROUP BY u.id ORDER BY u.nombre`,
+      ),
+    );
+    return;
+  }
+  const sedes = (await sedesDe(u)) ?? [];
   res.json(
     await q(
-      `SELECT u.id, u.nombre, u.email, u.rol, u.cargo, u.activo,
-              GROUP_CONCAT(s.nombre ORDER BY s.nombre SEPARATOR ', ') AS sedes
+      `SELECT DISTINCT u.id, u.nombre, u.rol, u.cargo
          FROM users u
     LEFT JOIN usuario_sedes us ON us.user_id = u.id
-    LEFT JOIN sedes s ON s.id = us.sede_id
-     GROUP BY u.id ORDER BY u.nombre`,
+        WHERE u.activo = 1 AND (u.rol = 'admin' OR us.sede_id IN (?))
+        ORDER BY u.nombre`,
+      [inList(sedes)],
     ),
   );
 });
