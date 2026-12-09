@@ -15,7 +15,11 @@ export function AdminSedes() {
   const [pisoNombre, setPisoNombre] = useState('');
 
   const cargar = useCallback(async () => {
-    setSedes(await get<Sede[]>('/sedes'));
+    try {
+      setSedes(await get<Sede[]>('/sedes'));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudieron cargar las sedes');
+    }
   }, []);
   useEffect(() => {
     void cargar();

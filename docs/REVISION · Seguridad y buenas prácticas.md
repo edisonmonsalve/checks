@@ -196,19 +196,20 @@ checks/
 ## 6. Frontend, UX y accesibilidad
 
 - **Token en `localStorage`**: hay reacción global a 401 y cierre de sesión revocado en servidor (`POST /auth/logout` + `token_version`). Queda pendiente CSP estricta y evaluar cookies `httpOnly`.
-- **`GET /inspecciones/:id` no devuelve `sede`, `lista` ni `responsable`**, pero el cliente los usa (`Chequeo.tsx:59`, `DetalleInspeccion.tsx:30-32`).
-- **`Reportes.tsx` envía `desde`/`hasta` a endpoints que los ignoran** (`reportes.ts:45-70`).
-- **`hoy()` usa UTC** (`DetalleNC.tsx:7`); en Colombia puede adelantar un día.
-- **`AdminUsuarios` no permite editar nombre, correo ni sedes** aunque la API sí.
-- **Varios handlers no capturan errores** (`AdminSedes`, `AdminListas`, `Reportes`).
+- `GET /inspecciones/:id` ya devuelve `sede`, `lista` y `responsable`. ✅
+- `Reportes.tsx` aplica `desde`/`hasta` en cumplimiento, NC y reincidencias. ✅
+- `hoy()` usa `America/Bogota` en `DetalleNC.tsx`. ✅
+- `AdminUsuarios` permite editar nombre, correo, rol, cargo, sedes y contraseña. ✅
+- **Manejo de errores**: todas las cargas y acciones principales capturan `ApiError` y muestran alerta. ✅
 - **Accesibilidad**:
-  - Tabs de pisos con `role="tablist"`/`role="tab"` sin `tabpanel` ni navegación con flechas.
-  - Barra de progreso sin `role="progressbar"`/`aria-valuenow`.
-  - Evidencias listadas como “Evidencia #123”.
-  - `capture="environment"` puede forzar cámara y limitar galería.
-  - Sin vista previa de la foto subida.
+  - Pisos como botones con `aria-pressed` (no tabs ARIA). ✅
+  - Barra de progreso con `aria-label` de avance. ✅
+  - Evidencias con miniatura autenticada. ✅
+  - Selector de foto sin `capture`: permite cámara o galería. ✅
+  - Enlace «Saltar al contenido» y foco en el contenido. ✅
+  - Pendiente: prueba con lector de pantalla real (NVDA/VoiceOver).
 - **Compresión en cliente** implementada (RF-24): reduce a 1600 px y recomprime en JPEG antes de subir.
-- **Sin Error Boundary** en React.
+- **Error Boundary** de React implementado (`components/ErrorBoundary.tsx`). ✅
 - **CSP**: estilos inline y Google Fonts complican una CSP estricta.
 
 ---

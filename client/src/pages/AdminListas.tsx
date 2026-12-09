@@ -17,7 +17,11 @@ export function AdminListas() {
   const areas = Array.from(new Set(items.map((i) => i.area.trim()).filter(Boolean)));
 
   const cargar = useCallback(async () => {
-    setListas(await get<Lista[]>('/listas'));
+    try {
+      setListas(await get<Lista[]>('/listas'));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudieron cargar las listas');
+    }
   }, []);
   useEffect(() => {
     void cargar();

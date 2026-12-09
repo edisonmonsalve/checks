@@ -66,6 +66,17 @@ const smokeLista = listas.find((l) => l.id === lista.data.id);
 ok('el operador ve las listas', !!smokeLista);
 ok('el operador no puede crear usuarios', (await api('POST', '/usuarios', tOp, {})).status === 403);
 
+const usSup = (await api('GET', '/usuarios', tSup)).data;
+ok(
+  'supervisor ve solo datos mínimos de sus sedes',
+  usSup.every((u) => !('email' in u)) && usSup.some((u) => u.id === op.data.id),
+  JSON.stringify(usSup),
+);
+ok(
+  'admin sí ve el correo',
+  (await api('GET', '/usuarios', admin)).data.every((u) => 'email' in u),
+);
+
 const ini = await api('POST', '/inspecciones', tOp, { sede_id: sede.id, lista_id: smokeLista.id });
 ok('inicia inspección', ini.status === 201, JSON.stringify(ini.data));
 const insp = ini.data.id;
