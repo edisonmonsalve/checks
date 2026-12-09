@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Card, Empty, Input, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
-import { get, ApiError } from '../api';
+import { Alert, Button, Card, Empty, Input, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
+import { DownloadOutlined } from '@ant-design/icons';
+import { get, descargarBlob, ApiError } from '../api';
 
 interface Grupo {
   grupo: string;
@@ -25,6 +26,22 @@ interface Reincidencia {
 }
 
 const { Title, Text, Paragraph } = Typography;
+
+async function descargar(path: string, nombre: string, setError: (m: string) => void) {
+  try {
+    const blob = await descargarBlob(path);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    setError(e instanceof ApiError ? e.message : 'No se pudo exportar');
+  }
+}
 
 export function Reportes() {
   const [agrupar, setAgrupar] = useState('sede');
@@ -54,6 +71,13 @@ export function Reportes() {
     void cargar();
   }, [cargar]);
 
+  const filtros = () => {
+    const p = new URLSearchParams();
+    if (desde) p.set('desde', desde);
+    if (hasta) p.set('hasta', hasta);
+    return p.toString();
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -65,9 +89,38 @@ export function Reportes() {
             Cumplimiento, no conformidades y reincidencias por periodo.
           </Paragraph>
         </div>
+        <Space wrap>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={() => {
+              const qs = filtros();
+              void descargar(`/reportes/export/cumplimiento.csv?agrupar=${agrupar}${qs ? '&' + qs : ''}`, 'cumplimiento.csv', setError);
+            }}
+          >
+            Cumplimiento CSV
+          </Button>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={() => {
+              const qs = filtros();
+              void descargar(`/reportes/export/inspecciones.csv${qs ? '?' + qs : ''}`, 'inspecciones.csv', setError);
+            }}
+          >
+            Inspecciones CSV
+          </Button>
+          <Button
+            icon={<DownloadOutlined />}
+            onClick={() => {
+              const qs = filtros();
+              void descargar(`/reportes/export/no-conformidades.csv${qs ? '?' + qs : ''}`, 'no-conformidades.csv', setError);
+            }}
+          >
+            NC CSV
+          </Button>
+        </Space>
       </div>
 
-      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+      {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} closable onClose={() => setError('')} />}
 
       <Card style={{ marginBottom: 16 }}>
         <div className="grid cols-3">
@@ -97,7 +150,7 @@ export function Reportes() {
           </div>
         </div>
         <Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-          Periodo por defecto: últimos 30 días. Umbral de cumplimiento aceptable: 90 %.
+          Periodo por defecto: últimos 30 días. Umbral de cumplimiento aceptable: 90 %. Los CSV se abren en Excel.
         </Paragraph>
       </Card>
 
@@ -107,7 +160,7 @@ export function Reportes() {
             <Statistic title="NC abiertas" value={nc.abiertas} />
           </Card>
           <Card size="small">
-            <Statistic title="NC vencidas" value={nc.vencidas} valueStyle={{ color: nc.vencidas > 0 ? '#C0352B' : undefined }} />
+            <Statistic title="NC vencidas" value={nc.vencidas} valueStyle={{ color: nc.vencidas > 0 ? '#D64545' : undefined }} />
           </Card>
           <Card size="small">
             <Statistic title="NC total" value={nc.total} />
