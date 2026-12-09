@@ -1,4 +1,4 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
@@ -8,7 +8,7 @@ import { auth, HttpError, me, signToken, type Rol } from '../http.js';
 
 const r = Router();
 
-// RNF-03: lÃ­mite de intentos de ingreso. Dos cubos:
+// RNF-03: límite de intentos de ingreso. Dos cubos:
 //  - IP+correo: 5 fallos (no cuenta los inicios correctos).
 //  - IP: evita credential stuffing rotando correos.
 const VENTANA = 15 * 60 * 1000;
@@ -49,7 +49,7 @@ r.post('/login', limitePorIp, limitePorCuenta, async (req, res) => {
     [email],
   );
   const ok = await bcrypt.compare(password, u?.password_hash ?? HASH_DUMMY);
-  if (!u || !ok) throw new HttpError(401, 'Credenciales invÃ¡lidas');
+  if (!u || !ok) throw new HttpError(401, 'Credenciales inválidas');
   res.json({
     token: signToken({ id: u.id, rol: u.rol, nombre: u.nombre }),
     usuario: { id: u.id, nombre: u.nombre, rol: u.rol, cargo: u.cargo },
